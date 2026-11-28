@@ -44,12 +44,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
       `{:error, %Localize.DateParseError{}}` for
       garbage, never raises.
 
-    * **`date_range_input/1` child field atoms** — derives
-      `{field}_from` and `{field}_to` via
-      `String.to_existing_atom/1`. The atom must already
-      exist (it does, because your changeset/schema defines
-      it for form parsing); if it doesn't, an `ArgumentError`
-      surfaces at render time and points at the missing field.
+    * **`date_range_input/1` child fields** — derives
+      `{field}_from` and `{field}_to` with
+      `String.to_existing_atom/1`, and keeps the name a string
+      field when the atom does not exist. No atom is created.
 
     * **`DatePickerLive` malformed cursor / month** — the
       server-rendered grid uses tolerant `safe_convert/2` and
@@ -551,19 +549,12 @@ if Code.ensure_loaded?(Phoenix.Component) and
       |> assign_new(:overlay_class, fn -> nil end)
     end
 
-    # Compute the child field atom (`:<parent>_from` or
-    # `:<parent>_to`) for the wrapped `<.date_input>` calls.
-    #
-    # `@field` is a component attr — bounded by source code,
-    # not a value sourced from URL/form/HTTP/JSON, so the
-    # atom-table-safety rule (no `to_atom` on untrusted
-    # input) doesn't apply. We still prefer
-    # `String.to_existing_atom/1` because the consumer's
-    # changeset/schema typically declares these fields; if
-    # neither side has loaded the atom yet (e.g. an isolated
-    # render in a test or a standalone playground page),
-    # fall back to `String.to_atom/1` so the component
-    # renders rather than 500ing.
+    # The child field (`<parent>_from` or `<parent>_to`) of the
+    # wrapped `<.date_input>` calls. The existing atom is used when
+    # there is one, as there is when a changeset or schema defines
+    # the field; otherwise the name stays a string, which
+    # `Phoenix.HTML.Form` accepts as a field just as well. No atom
+    # is created.
     defp range_child_field(nil, _suffix) do
       nil
     end
@@ -574,16 +565,19 @@ if Code.ensure_loaded?(Phoenix.Component) and
       try do
         String.to_existing_atom(name)
       rescue
-        ArgumentError -> String.to_atom(name)
+        ArgumentError -> name
       end
     end
 
     defp assign_date_range_common(assigns) do
-      %{name: name, id: id} = Localize.Inputs.Field.resolve(Map.delete(assigns, :value))
+      # Only a bare `:name` is passed down to the two inputs: one
+      # derived from the form field would put them in name mode,
+      # and they would lose their form fields' values.
+      %{id: id} = Localize.Inputs.Field.resolve(Map.delete(assigns, :value))
       {value_from, value_to} = range_values(Map.get(assigns, :value))
 
       assigns
-      |> assign(:name, name)
+      |> assign_new(:name, fn -> nil end)
       |> assign(:id, id)
       |> assign(:value_from, value_from)
       |> assign(:value_to, value_to)

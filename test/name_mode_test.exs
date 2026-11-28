@@ -62,6 +62,43 @@ defmodule Localize.Inputs.Date.NameModeTest do
     end
   end
 
+  describe "date_range_input/1 in form mode" do
+    test "each input takes its form field's value" do
+      form =
+        Phoenix.HTML.FormData.to_form(%{"trip_from" => "2026-05-01", "trip_to" => "2026-05-07"},
+          as: :event
+        )
+
+      assigns = %{form: form}
+
+      html =
+        rendered_to_string(~H"""
+        <.date_range_input form={@form} field={:trip} locale={:en} />
+        """)
+
+      assert html =~ ~s|name="event[trip_from]"|
+      assert html =~ ~s|value="May 1, 2026"|
+      assert html =~ ~s|value="May 7, 2026"|
+      assert html =~ ~s|name="event[trip_to_iso]"|
+    end
+
+    test "a child field with no atom renders as a string field and creates no atom" do
+      assigns = %{
+        form: Phoenix.HTML.FormData.to_form(%{"zq_range_probe_from" => "2026-05-01"}, as: :event)
+      }
+
+      html =
+        rendered_to_string(~H"""
+        <.date_range_input form={@form} field={:zq_range_probe} locale={:en} />
+        """)
+
+      assert html =~ ~s|name="event[zq_range_probe_from]"|
+      assert html =~ ~s|name="event[zq_range_probe_to]"|
+      assert html =~ ~s|value="May 1, 2026"|
+      assert_raise ArgumentError, fn -> String.to_existing_atom("zq_range_probe_from") end
+    end
+  end
+
   describe "date_range_input/1 in name mode" do
     test "renders <name>_from and <name>_to with their values" do
       assigns = %{}

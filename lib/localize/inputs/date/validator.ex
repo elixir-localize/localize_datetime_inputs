@@ -111,12 +111,21 @@ defmodule Localize.Inputs.Date.Validator do
   defp keep_earlier(a, b), do: pick_date(a, b, :lt)
 
   defp pick_date(a, b, preferred_cmp) do
-    with {:ok, a_date} <- to_date(a),
-         {:ok, b_date} <- to_date(b) do
-      if Date.compare(a_date, b_date) == preferred_cmp, do: a, else: b
-    else
-      _ -> a
+    case {to_date(a), to_date(b)} do
+      {{:ok, a_date}, {:ok, b_date}} ->
+        preferred(a, b, Date.compare(a_date, b_date), preferred_cmp)
+
+      _either_invalid ->
+        a
     end
+  end
+
+  defp preferred(a, _b, comparison, comparison) do
+    a
+  end
+
+  defp preferred(_a, b, _comparison, _preferred_comparison) do
+    b
   end
 
   defp alias_weekend(options) do

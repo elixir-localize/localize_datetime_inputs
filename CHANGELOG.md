@@ -8,6 +8,8 @@
 
 ### Fixed
 
+* `date_range_input/1` no longer creates the atoms `<field>_from` and `<field>_to`; when they do not exist, the child fields are strings.
+
 * The ISO carrier of `date_input/1` is named inside the form's parameters, `event[date_iso]`, where `event[date]_iso` arrived as a top-level parameter of that literal name.
 
 ## [v0.3.0] — 2026-10-31

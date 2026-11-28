@@ -22,7 +22,7 @@ defmodule Localize.Inputs.Date.AtomSafetyTest do
     {~S/Module\.concat\(\s*\[/, "Module.concat/1 on a list of untrusted strings"}
   ]
 
-  @allowlist ["localize/inputs/date/components.ex"]
+  @allowlist []
 
   test "no String.to_atom (or equivalent) on untrusted input in lib/" do
     files = Path.wildcard("#{@lib_root}/**/*.ex")
