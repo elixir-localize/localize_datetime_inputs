@@ -8,6 +8,8 @@ Locale-aware date form input components for Phoenix LiveView, built on top of [`
 
 * **`<.date_range_input>` and `<.date_range_picker>`** — two-date pickers with a unified popover. Validates min and max bounds, span, and weekday restrictions.
 
+* **Form or bare name** — every component takes a `Phoenix.HTML.Form` and a field, or a plain `name` and `value` for inputs that belong to no changeset, such as a filter bar.
+
 * **Multi-calendar** — a `:calendar` attribute takes a calendar module, such as `Calendrical.Hebrew`, `Calendrical.Japanese` or `Calendrical.Islamic.Civil`, and defaults to `Calendar.ISO`. Users type dates in that calendar and the server parses them in it.
 
 ## Supported Elixir and OTP versions
@@ -19,7 +21,7 @@ Requires **Elixir 1.17** and **OTP 26** or later.
 ```elixir
 def deps do
   [
-    {:localize_datetime_inputs, "~> 0.3"},
+    {:localize_datetime_inputs, "~> 0.4"},
 
     # Activate the HEEx components:
     {:phoenix_html, "~> 4.0"},
@@ -44,7 +46,11 @@ end
 <.date_range_input form={@form} field={:vacation} />
 
 <.date_input form={@form} field={:dob} calendar={Calendrical.Hebrew} locale={:"he-IL"} />
+
+<.date_range_input name="created_at" value={%{"from" => @from, "to" => @to}} />
 ```
+
+Without a form, an input submits its text under its name and the ISO date under the name suffixed `_iso`: the range above sends `created_at_from`, `created_at_from_iso`, `created_at_to` and `created_at_to_iso`.
 
 Import via `import Localize.Inputs.Date.Components` in your view module. Parse server-side via `Localize.Inputs.Date.Parser.parse_date/2` or `Calendrical.Date.parse/2`.
 

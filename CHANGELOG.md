@@ -1,5 +1,15 @@
 # Changelog
 
+## [v0.4.0] — Unreleased
+
+### Added
+
+* `date_input/1`, `date_range_input/1` and `date_range_picker/1` take a bare `:name`, `:id` and `:value` in place of `:form` and `:field`, for inputs outside a changeset; a range's `:value` is a map with `from` and `to` keys. Requires `localize_inputs_core ~> 0.3`.
+
+### Fixed
+
+* The ISO carrier of `date_input/1` is named inside the form's parameters, `event[date_iso]`, where `event[date]_iso` arrived as a top-level parameter of that literal name.
+
 ## [v0.3.0] — 2026-10-31
 
 ### Breaking changes

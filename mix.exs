@@ -1,7 +1,7 @@
 defmodule Localize.DateTimeInputs.MixProject do
   use Mix.Project
 
-  @version "0.3.0"
+  @version "0.4.0"
   @source_url "https://github.com/elixir-localize/localize_datetime_inputs"
 
   def project do
@@ -71,7 +71,7 @@ defmodule Localize.DateTimeInputs.MixProject do
     [
       {:localize, "~> 1.4"},
       {:calendrical, "~> 2.0"},
-      {:localize_inputs_core, "~> 0.2"},
+      {:localize_inputs_core, "~> 0.3"},
       {:phoenix_html, "~> 4.0", optional: true},
       {:phoenix_live_view, "~> 1.0", optional: true},
       {:gettext, "~> 1.0", optional: true},

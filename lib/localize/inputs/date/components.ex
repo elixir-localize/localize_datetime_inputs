@@ -72,7 +72,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
     that opens a Gregorian month grid for picking. Selecting a
     day fills the text input (locale-formatted) and a hidden
     sibling input (ISO wire format). On submit the form
-    receives `params[field]` as `"YYYY-MM-DD"`.
+    receives the visible text under the field's name and the
+    ISO date (`"YYYY-MM-DD"`) under the same name suffixed
+    `_iso` (`params["event"]["starts_on_iso"]` for the field
+    `event[starts_on]`).
 
     Server-side, parse with `Localize.Inputs.Date.Parser.parse_date/2`
     or `Calendrical.Date.parse/2`.
@@ -89,8 +92,15 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     * `:field` — the form field as an atom.
 
-    * `:value` — explicit ISO date string; otherwise pulled
-      from `@form[@field]`.
+    * `:name` — the input's name, for an input that belongs to
+      no form, such as a filter field. Takes precedence over
+      `:form` and `:field`; give one or the other.
+
+    * `:id` — the input's id. Defaults to the form field's id,
+      or one derived from `:name`.
+
+    * `:value` — explicit ISO date string or `Date`; otherwise
+      pulled from `@form[@field]`.
 
     * `:locale` — display locale. Defaults to
       `Localize.get_locale/0`.
@@ -120,9 +130,18 @@ if Code.ensure_loaded?(Phoenix.Component) and
           display_format={:long}
         />
 
+    Without a form, give the name and value directly. The
+    visible field submits under the name and the ISO carrier
+    under the name suffixed `_iso`, here `created_at_from` and
+    `created_at_from_iso`:
+
+        <.date_input name="created_at_from" value={@filters["created_at_from"]} />
+
     """
-    attr(:form, Phoenix.HTML.Form, required: true)
-    attr(:field, :atom, required: true)
+    attr(:form, Phoenix.HTML.Form, default: nil)
+    attr(:field, :atom, default: nil)
+    attr(:name, :string, default: nil)
+    attr(:id, :string, default: nil)
     attr(:value, :any, default: nil)
     attr(:locale, :any, default: nil)
     attr(:min, :any, default: nil)
@@ -177,9 +196,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
               non-Gregorian calendars). --%>
         <input
           type="hidden"
-          name={"#{@name}_iso"}
+          name={Localize.Inputs.Field.suffixed_name(@name, "_iso")}
           id={"#{@id}-iso"}
-          value={iso_attr(@value, @field_value)}
+          value={iso_attr(@value)}
           data-date-picker-value
         />
         <button
@@ -244,20 +263,33 @@ if Code.ensure_loaded?(Phoenix.Component) and
     Locale-aware date-range input.
 
     Renders two paired text inputs (from / to) inside a single
-    grouped wrapper. Each field is independently editable; the
-    pair submits as `params[field] = %{"from" => "YYYY-MM-DD",
-    "to" => "YYYY-MM-DD"}`.
+    grouped wrapper. Each is a `date_input/1`, independently
+    editable, submitting under `<field>_from` and `<field>_to`
+    with their `_iso` carriers.
 
     Server-side, parse with
     `Calendrical.Date.parse_range/2` passing the `{from, to}`
-    tuple from `params[field]`.
+    tuple of the two values.
 
     ### Attributes
 
     * `:form` — the `Phoenix.HTML.Form` the field belongs to.
 
-    * `:field` — the form field as an atom; sub-fields submit
-      under `params[field][from]` and `params[field][to]`.
+    * `:field` — the form field as an atom. The two inputs are
+      the form fields `<field>_from` and `<field>_to`.
+
+    * `:name` — the base name, for inputs that belong to no
+      form. The two inputs are named `<name>_from` and
+      `<name>_to` (`filter[created_at_from]` for a nested
+      `filter[created_at]`). Takes precedence over `:form` and
+      `:field`.
+
+    * `:id` — the base id; the inputs' ids are suffixed `_from`
+      and `_to`.
+
+    * `:value` — the pair as a map with `"from"` and `"to"` (or
+      `:from` and `:to`) keys, each an ISO date string or
+      `Date`. Otherwise each input takes its form field's value.
 
     * `:locale`, `:min`, `:max`, `:display_format`, `:variant`,
       `:js` — passed through to both inputs.
@@ -276,12 +308,20 @@ if Code.ensure_loaded?(Phoenix.Component) and
           max={~D[2026-12-31]}
         />
 
+        <.date_range_input
+          name="created_at"
+          value={%{"from" => @filters["created_at_from"], "to" => @filters["created_at_to"]}}
+        />
+
     """
-    attr(:form, Phoenix.HTML.Form, required: true)
-    attr(:field, :atom, required: true)
+    attr(:form, Phoenix.HTML.Form, default: nil)
+    attr(:field, :atom, default: nil)
+    attr(:name, :string, default: nil)
+    attr(:id, :string, default: nil)
     attr(:locale, :any, default: nil)
     attr(:min, :any, default: nil)
     attr(:max, :any, default: nil)
+    attr(:value, :any, default: nil)
     attr(:placeholder_from, :string, default: nil)
     attr(:placeholder_to, :string, default: nil)
     attr(:display_format, :atom, default: :medium, values: [:short, :medium, :long, :full])
@@ -301,6 +341,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
         <.date_input
           form={@form}
           field={range_child_field(@field, "from")}
+          name={Localize.Inputs.Field.suffixed_name(@name, "_from")}
+          id={Localize.Inputs.Field.suffixed_name(@id, "_from")}
+          value={@value_from}
           locale={@locale}
           min={@min}
           max={@max}
@@ -317,6 +360,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
         <.date_input
           form={@form}
           field={range_child_field(@field, "to")}
+          name={Localize.Inputs.Field.suffixed_name(@name, "_to")}
+          id={Localize.Inputs.Field.suffixed_name(@id, "_to")}
+          value={@value_to}
           locale={@locale}
           min={@min}
           max={@max}
@@ -352,19 +398,28 @@ if Code.ensure_loaded?(Phoenix.Component) and
     ### Attributes
 
     Same shape as `date_range_input/1`: `:form`, `:field`,
-    `:locale`, `:min`, `:max`, `:display_format`,
-    `:calendar`, `:variant`, `:js`, `:class`, etc.
+    `:name`, `:id`, `:value`, `:locale`, `:min`, `:max`,
+    `:display_format`, `:calendar`, `:variant`, `:js`,
+    `:class`, etc. The inputs are named `<name>[from]` and
+    `<name>[to]`, with the ISO carriers `<name>[from_iso]` and
+    `<name>[to_iso]`, whether the name comes from the form
+    field or from `:name`.
 
     ### Examples
 
         <.date_range_picker form={@form} field={:stay} />
 
+        <.date_range_picker name="stay" value={%{"from" => "2026-05-01", "to" => "2026-05-07"}} />
+
     """
-    attr(:form, Phoenix.HTML.Form, required: true)
-    attr(:field, :atom, required: true)
+    attr(:form, Phoenix.HTML.Form, default: nil)
+    attr(:field, :atom, default: nil)
+    attr(:name, :string, default: nil)
+    attr(:id, :string, default: nil)
     attr(:locale, :any, default: nil)
     attr(:min, :any, default: nil)
     attr(:max, :any, default: nil)
+    attr(:value, :any, default: nil)
     attr(:placeholder_from, :string, default: nil)
     attr(:placeholder_to, :string, default: nil)
     attr(:display_format, :atom, default: :medium, values: [:short, :medium, :long, :full])
@@ -406,7 +461,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
           type="hidden"
           name={"#{@base_name}[from_iso]"}
           id={"#{@id}-from-iso"}
-          value={iso_attr(nil, @from_value)}
+          value={iso_attr(@from_value)}
           data-range-picker-from
         />
         <span class="date-range-separator" aria-hidden="true">–</span>
@@ -423,7 +478,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
           type="hidden"
           name={"#{@base_name}[to_iso]"}
           id={"#{@id}-to-iso"}
-          value={iso_attr(nil, @to_value)}
+          value={iso_attr(@to_value)}
           data-range-picker-to
         />
         <button
@@ -473,14 +528,11 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     defp assign_date_common(assigns) do
       locale = assigns[:locale] || Localize.get_locale()
-      field_struct = assigns.form[assigns.field]
-      name = field_struct.name
-      id = field_struct.id
-      field_value = field_struct.value
+      %{name: name, id: id, value: value} = Localize.Inputs.Field.resolve(assigns)
 
       formatted =
         format_date_for_display(
-          assigns.value || field_value,
+          value,
           locale,
           assigns.display_format,
           Map.get(assigns, :calendar, Calendar.ISO)
@@ -490,7 +542,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
       |> assign(:locale, locale)
       |> assign(:name, name)
       |> assign(:id, id)
-      |> assign(:field_value, field_value)
+      |> assign(:value, value)
       |> assign(:formatted_value, formatted)
       |> assign_new(:placeholder, fn -> nil end)
       |> assign_new(:class, fn -> nil end)
@@ -512,6 +564,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
     # render in a test or a standalone playground page),
     # fall back to `String.to_atom/1` so the component
     # renders rather than 500ing.
+    defp range_child_field(nil, _suffix) do
+      nil
+    end
+
     defp range_child_field(parent_field, suffix) when is_atom(parent_field) do
       name = "#{parent_field}_#{suffix}"
 
@@ -523,11 +579,14 @@ if Code.ensure_loaded?(Phoenix.Component) and
     end
 
     defp assign_date_range_common(assigns) do
-      field_struct = assigns.form[assigns.field]
-      id = field_struct.id
+      %{name: name, id: id} = Localize.Inputs.Field.resolve(Map.delete(assigns, :value))
+      {value_from, value_to} = range_values(Map.get(assigns, :value))
 
       assigns
+      |> assign(:name, name)
       |> assign(:id, id)
+      |> assign(:value_from, value_from)
+      |> assign(:value_to, value_to)
       |> assign_new(:placeholder_from, fn -> nil end)
       |> assign_new(:placeholder_to, fn -> nil end)
       |> assign_new(:class, fn -> nil end)
@@ -538,17 +597,8 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     defp assign_date_range_picker_common(assigns) do
       locale = assigns[:locale] || Localize.get_locale()
-      field_struct = assigns.form[assigns.field]
-      base_name = field_struct.name
-      id = field_struct.id
-
-      # Map-shaped field value: %{"from" => ..., "to" => ...}.
-      {from_value, to_value} =
-        case field_struct.value do
-          %{"from" => f, "to" => t} -> {f, t}
-          %{from: f, to: t} -> {f, t}
-          _ -> {nil, nil}
-        end
+      %{name: base_name, id: id, value: value} = Localize.Inputs.Field.resolve(assigns)
+      {from_value, to_value} = range_values(value)
 
       assigns
       |> assign(:locale, locale)
@@ -570,6 +620,21 @@ if Code.ensure_loaded?(Phoenix.Component) and
       |> assign_new(:input_class, fn -> nil end)
       |> assign_new(:button_class, fn -> nil end)
       |> assign_new(:overlay_class, fn -> nil end)
+    end
+
+    # A range value is a map with `from` and `to` keys, string or
+    # atom, as a form submits it or a caller builds it. Anything
+    # else is no value.
+    defp range_values(%{"from" => from, "to" => to}) do
+      {from, to}
+    end
+
+    defp range_values(%{from: from, to: to}) do
+      {from, to}
+    end
+
+    defp range_values(_value) do
+      {nil, nil}
     end
 
     defp format_date_for_display(nil, _locale, _format, _calendar), do: ""
@@ -639,13 +704,17 @@ if Code.ensure_loaded?(Phoenix.Component) and
     defp date_attr(string) when is_binary(string), do: string
     defp date_attr(_), do: nil
 
-    defp iso_attr(explicit, _field_value) when is_binary(explicit) and explicit != "",
-      do: explicit
+    defp iso_attr(%Date{} = date) do
+      Date.to_iso8601(date)
+    end
 
-    defp iso_attr(%Date{} = d, _field_value), do: Date.to_iso8601(d)
-    defp iso_attr(_explicit, %Date{} = d), do: Date.to_iso8601(d)
-    defp iso_attr(_explicit, string) when is_binary(string) and string != "", do: string
-    defp iso_attr(_, _), do: ""
+    defp iso_attr(string) when is_binary(string) do
+      string
+    end
+
+    defp iso_attr(_value) do
+      ""
+    end
 
     # Map the CLDR calendar type a calendar module names to the
     # corresponding BCP-47
