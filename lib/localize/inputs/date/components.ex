@@ -100,8 +100,13 @@ if Code.ensure_loaded?(Phoenix.Component) and
     * `:value` — explicit ISO date string or `Date`; otherwise
       pulled from `@form[@field]`.
 
-    * `:locale` — display locale. Defaults to
-      `Localize.get_locale/0`.
+    * `:locale` — display locale, as a string, an atom or a
+
+      `Localize.LanguageTag`. Defaults to `Localize.get_locale/0`.
+
+      It is validated once with `Localize.Inputs.Locale.resolve/1`;
+
+      an invalid locale renders as `en`.
 
     * `:min`, `:max` — ISO date strings or `Date` structs.
 
@@ -525,7 +530,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     # ── Internal: date_input assigns ──────────────────────────
 
     defp assign_date_common(assigns) do
-      locale = assigns[:locale] || Localize.get_locale()
+      locale = Localize.Inputs.Locale.resolve(assigns[:locale])
       %{name: name, id: id, value: value} = Localize.Inputs.Field.resolve(assigns)
 
       formatted =
@@ -590,7 +595,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     end
 
     defp assign_date_range_picker_common(assigns) do
-      locale = assigns[:locale] || Localize.get_locale()
+      locale = Localize.Inputs.Locale.resolve(assigns[:locale])
       %{name: base_name, id: id, value: value} = Localize.Inputs.Field.resolve(assigns)
       {from_value, to_value} = range_values(value)
 
@@ -677,10 +682,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
     defp ensure_calendar(%Date{calendar: calendar} = date, calendar), do: date
 
     defp ensure_calendar(%Date{} = date, calendar) when is_atom(calendar) do
-      if calendar_module?(calendar) do
-        converted(date, calendar)
-      else
-        date
+      case Calendrical.validate_calendar(calendar) do
+        {:ok, _calendrical_calendar} -> converted(date, calendar)
+        {:error, _exception} -> date
       end
     end
 
@@ -741,26 +745,23 @@ if Code.ensure_loaded?(Phoenix.Component) and
       do: Map.get(@intl_calendar_map, cldr_calendar_type(calendar), "gregory")
 
     # A calendar module names its own CLDR calendar type.
-    # `Calendar.ISO`, which Calendrical did not compile, is
-    # `:gregorian`; anything that is no calendar falls through to
-    # it rather than raising on the render path.
-    defp cldr_calendar_type(Calendar.ISO), do: :gregorian
+    # `Calendrical.validate_calendar/1` answers `Calendar.ISO` as
+    # `Calendrical.Gregorian`, so it is `:gregorian`; anything that
+    # is no calendar falls through to `:gregorian` rather than
+    # raising on the render path.
+    defp cldr_calendar_type(calendar) do
+      case Calendrical.validate_calendar(calendar) do
+        {:ok, calendrical_calendar} -> named_cldr_calendar_type(calendrical_calendar)
+        {:error, _exception} -> :gregorian
+      end
+    end
 
-    defp cldr_calendar_type(calendar) when is_atom(calendar) do
-      if calendar_module?(calendar) and function_exported?(calendar, :cldr_calendar_type, 0) do
+    defp named_cldr_calendar_type(calendar) do
+      if function_exported?(calendar, :cldr_calendar_type, 0) do
         calendar.cldr_calendar_type()
       else
         :gregorian
       end
     end
-
-    defp cldr_calendar_type(_calendar), do: :gregorian
-
-    # `Calendrical.calendar_module?/1` is false for `Calendar.ISO`,
-    # which Calendrical did not compile, so it is named here.
-    defp calendar_module?(Calendar.ISO), do: true
-
-    defp calendar_module?(calendar) when is_atom(calendar),
-      do: Calendrical.calendar_module?(calendar)
   end
 end

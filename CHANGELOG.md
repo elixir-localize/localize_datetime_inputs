@@ -6,11 +6,21 @@
 
 * `date_input/1`, `date_range_input/1` and `date_range_picker/1` take a bare `:name`, `:id` and `:value` in place of `:form` and `:field`, for inputs outside a changeset; a range's `:value` is a map with `from` and `to` keys. Requires `localize_inputs_core ~> 0.3`.
 
+### Changed
+
+* Requires `localize ~> 1.12` and `calendrical ~> 2.6`.
+
+* A `:calendar` that is no calendar module returns `Calendrical.InvalidCalendarModuleError` from `parse_date/2`, where it was `Localize.UnknownCalendarError`, since the parser and components check it with `Calendrical.validate_calendar/1`.
+
 ### Fixed
 
 * `date_range_input/1` no longer creates the atoms `<field>_from` and `<field>_to`; when they do not exist, the child fields are strings.
 
 * The ISO carrier of `date_input/1` is named inside the form's parameters, `event[date_iso]`, where `event[date]_iso` arrived as a top-level parameter of that literal name.
+
+* The components validate `:locale` once and give the hook the language tag, so `"en_AU"` reaches `Intl` as `en-AU` and an invalid locale renders as `en`, where the caller's text was passed through.
+
+* `DatePickerLive` starts its week on the locale's first day and names the weekdays in the grid's calendar module; on Localize 1.12 every grid started on Monday with placeholder names.
 
 ## [v0.3.0] — 2026-10-31
 

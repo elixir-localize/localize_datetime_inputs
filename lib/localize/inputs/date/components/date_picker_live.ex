@@ -48,8 +48,13 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
       `:hebrew`, is not a calendar and renders in
       `Calendar.ISO`.
 
-    * `:locale` — display locale. Defaults to
-      `Localize.get_locale/0`.
+    * `:locale` — display locale, as a string, an atom or a
+
+      `Localize.LanguageTag`. Defaults to `Localize.get_locale/0`.
+
+      It is validated once with `Localize.Inputs.Locale.resolve/1`;
+
+      an invalid locale renders as `en`.
 
     * `:min`, `:max` — bounds as ISO strings or `Date`
       structs. Cells outside the bounds render as
@@ -74,7 +79,7 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
 
     @impl true
     def update(assigns, socket) do
-      locale = Map.get(assigns, :locale) || Localize.get_locale()
+      locale = Localize.Inputs.Locale.resolve(Map.get(assigns, :locale))
       calendar_module = calendar_module(Map.get(assigns, :calendar, Calendar.ISO))
       field_struct = assigns.form[assigns.field]
 
@@ -262,21 +267,15 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
     # module — several calendars share one CLDR type, so resolving
     # it would render a calendar the caller did not name — and a
     # value that is no calendar renders in `Calendar.ISO` rather
-    # than raising on the render path.
-    #
-    # `Calendrical.calendar_module?/1` is false for `Calendar.ISO`,
-    # which Calendrical did not compile, so it is named here.
-    defp calendar_module(Calendar.ISO), do: Calendar.ISO
-
-    defp calendar_module(calendar) when is_atom(calendar) do
-      if Calendrical.calendar_module?(calendar) do
-        calendar
-      else
-        Calendar.ISO
+    # than raising on the render path. `Calendrical.validate_calendar/1`
+    # only checks the module: the grid keeps the caller's module, so
+    # `Calendar.ISO` stays `Calendar.ISO`.
+    defp calendar_module(calendar) do
+      case Calendrical.validate_calendar(calendar) do
+        {:ok, _calendrical_calendar} -> calendar
+        {:error, _exception} -> Calendar.ISO
       end
     end
-
-    defp calendar_module(_calendar), do: Calendar.ISO
 
     defp derive_cursor(prev_assigns, selected_iso_date, calendar_module) do
       cond do
@@ -341,7 +340,7 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
 
       %{
         month_label: format_month_label(first_of_month, locale),
-        weekday_names: build_weekday_names(first_day_of_week, locale),
+        weekday_names: build_weekday_names(first_day_of_week, locale, calendar),
         weeks: weeks
       }
     end
@@ -383,16 +382,16 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
 
     defp first_day_for_locale(locale) do
       case Localize.Calendar.first_day_for_locale(locale) do
-        n when is_integer(n) -> n
-        _ -> 1
+        {:ok, day} -> day
+        {:error, _exception} -> 1
       end
     end
 
-    defp build_weekday_names(first_day, locale) do
-      # `Localize.Calendar.days/2` returns localized day names
-      # keyed 1..7 (1=Monday). Rotate starting from
-      # `first_day`.
-      case Localize.Calendar.days(locale, :gregorian) do
+    defp build_weekday_names(first_day, locale, calendar) do
+      # `Localize.Calendar.days/2` returns the localized day names
+      # of the grid's calendar keyed 1..7 (1=Monday). Rotate
+      # starting from `first_day`.
+      case Localize.Calendar.days(locale, calendar) do
         {:ok, data} ->
           narrow = get_in(data, [:format, :narrow]) || %{}
 

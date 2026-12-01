@@ -80,7 +80,7 @@ defmodule Localize.DateTimeInputsTest do
 
     test "a CLDR calendar type is not a calendar" do
       for calendar <- [:gregorian, :hebrew, :japanese, "hebrew", :klingon, nil, :""] do
-        assert {:error, %Localize.UnknownCalendarError{}} =
+        assert {:error, %Calendrical.InvalidCalendarModuleError{}} =
                  Localize.Inputs.Date.Parser.parse_date("2026-05-16",
                    locale: :en,
                    calendar: calendar

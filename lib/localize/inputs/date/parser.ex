@@ -90,7 +90,7 @@ defmodule Localize.Inputs.Date.Parser do
       iex> Localize.Inputs.Date.Parser.parse_date("2026-05-16", locale: :en, calendar: Calendrical.Hebrew, return_calendar: :iso)
       {:ok, ~D[2026-05-16]}
 
-      iex> {:error, %Localize.UnknownCalendarError{}} =
+      iex> {:error, %Calendrical.InvalidCalendarModuleError{}} =
       ...>   Localize.Inputs.Date.Parser.parse_date("2026-05-16", locale: :en, calendar: :hebrew)
 
       iex> Localize.Inputs.Date.Parser.parse_date("", locale: :en)
@@ -129,7 +129,8 @@ defmodule Localize.Inputs.Date.Parser do
   # refused rather than resolved to a module: several calendars share
   # one CLDR type — the Vietnamese and Chinese calendars, a fiscal
   # calendar and Gregorian — so resolving it would silently answer in a
-  # calendar the caller did not name.
+  # calendar the caller did not name. `Calendrical.validate_calendar/1`
+  # only checks the module; the options keep the caller's.
   defp validate_calendar(options) do
     case Keyword.fetch(options, :calendar) do
       :error -> {:ok, options}
@@ -137,20 +138,12 @@ defmodule Localize.Inputs.Date.Parser do
     end
   end
 
-  # `Calendrical.calendar_module?/1` is false for `Calendar.ISO`, which
-  # Calendrical did not compile, so it is named here.
-  defp validated_calendar(options, Calendar.ISO), do: {:ok, options}
-
-  defp validated_calendar(options, calendar) when is_atom(calendar) do
-    if Calendrical.calendar_module?(calendar) do
-      {:ok, options}
-    else
-      {:error, Localize.UnknownCalendarError.exception(calendar: calendar)}
+  defp validated_calendar(options, calendar) do
+    case Calendrical.validate_calendar(calendar) do
+      {:ok, _calendrical_calendar} -> {:ok, options}
+      {:error, exception} -> {:error, exception}
     end
   end
-
-  defp validated_calendar(_options, calendar),
-    do: {:error, Localize.UnknownCalendarError.exception(calendar: calendar)}
 
   defp in_return_calendar(date, :native), do: {:ok, date}
   defp in_return_calendar(date, :iso), do: Calendrical.convert(date, Calendar.ISO)
