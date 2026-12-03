@@ -3,7 +3,7 @@
 // Exports:
 //
 //   DatePicker        — single-date popup calendar
-//   DateRangePicker   — two-date popup calendar
+//   RangePicker       — two-date popup calendar
 //
 // Both hooks use the host browser's Intl.DateTimeFormat for
 // locale-aware rendering of the calendar grid. No JS peer

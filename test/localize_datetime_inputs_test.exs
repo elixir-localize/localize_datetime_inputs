@@ -3,6 +3,7 @@ defmodule Localize.DateTimeInputsTest do
 
   doctest Localize.Inputs.Date.Parser
   doctest Localize.Inputs.Date.Validator
+  doctest_file("README.md")
 
   describe "Parser.parse_date/2" do
     test "ISO 8601 always parses in every locale" do
@@ -79,7 +80,7 @@ defmodule Localize.DateTimeInputsTest do
     end
 
     test "a CLDR calendar type is not a calendar" do
-      for calendar <- [:gregorian, :hebrew, :japanese, "hebrew", :klingon, nil, :""] do
+      for calendar <- [:gregorian, "gregorian", :hebrew, :japanese, "hebrew", :klingon, nil, :""] do
         assert {:error, %Calendrical.InvalidCalendarModuleError{}} =
                  Localize.Inputs.Date.Parser.parse_date("2026-05-16",
                    locale: :en,
@@ -136,6 +137,30 @@ defmodule Localize.DateTimeInputsTest do
   end
 
   describe "Validator.validate_date/2" do
+    test "weekend days are numbered from Monday in every calendar" do
+      # 2026-05-16 is a Saturday and 2026-05-15 a Friday (ISO weekdays 6 and 5).
+      for calendar <- [
+            Calendar.ISO,
+            Calendrical.Hebrew,
+            Calendrical.Persian,
+            Calendrical.Islamic.Civil
+          ] do
+        {:ok, saturday} = Date.convert(~D[2026-05-16], calendar)
+        {:ok, friday} = Date.convert(~D[2026-05-15], calendar)
+
+        assert {:error, %Localize.Inputs.ValidationError{errors: [weekend: _]}} =
+                 Localize.Inputs.Date.Validator.validate_date(saturday, not_weekend: true)
+
+        assert :ok = Localize.Inputs.Date.Validator.validate_date(friday, not_weekend: true)
+
+        assert {:error, _} =
+                 Localize.Inputs.Date.Validator.validate_date(friday,
+                   not_weekend: true,
+                   weekend_days: [5, 6]
+                 )
+      end
+    end
+
     test "passes within bounds" do
       assert :ok =
                Localize.Inputs.Date.Validator.validate_date(~D[2026-05-16],

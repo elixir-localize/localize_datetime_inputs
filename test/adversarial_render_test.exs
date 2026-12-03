@@ -178,6 +178,48 @@ defmodule Localize.Inputs.Date.AdversarialRenderTest do
     end
   end
 
+  describe "any attribute" do
+    @bad_values [%{}, [1, 2], {:tuple}, 1.5, :garbage, "garbage"]
+
+    test "every component renders for adversarial text, class and option attributes" do
+      attributes = [
+        :placeholder,
+        :placeholder_from,
+        :placeholder_to,
+        :class,
+        :input_class,
+        :button_class,
+        :overlay_class,
+        :variant,
+        :display_format,
+        :js,
+        :id,
+        :name
+      ]
+
+      for component <- [:date_input, :date_range_input, :date_range_picker],
+          attribute <- attributes,
+          value <- @bad_values do
+        assert render(component, [{attribute, value}]) == :ok
+      end
+    end
+  end
+
+  describe "Validator options" do
+    test "a span bound or weekend list of the wrong type is ignored, not raised" do
+      range = Date.range(~D[2026-05-01], ~D[2026-05-03])
+
+      for bound <- ["5", 1.5, %{}, :five] do
+        assert :ok = Validator.validate_date_range(range, min_span: bound, max_span: bound)
+      end
+
+      for days <- [6, "6,7", %{}, nil] do
+        assert {:error, _} =
+                 Validator.validate_date(~D[2026-05-16], not_weekend: true, weekend_days: days)
+      end
+    end
+  end
+
   # ── Helpers ───────────────────────────────────────────────
 
   defp render(component, overrides) do
@@ -223,14 +265,9 @@ defmodule Localize.Inputs.Date.AdversarialRenderTest do
     :ok
   end
 
-  defp assert_no_raise(fun, context: ctx) do
+  # A raise fails the test with its own stack trace; the context
+  # names the adversarial value for a reader of the call site.
+  defp assert_no_raise(fun, context: _context) do
     fun.()
-  rescue
-    e ->
-      flunk("""
-      Raised an exception under #{ctx}:
-
-        #{Exception.format(:error, e, [])}
-      """)
   end
 end

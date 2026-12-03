@@ -11,25 +11,30 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
     ## Setup
 
-    Add the JS hooks in your `assets/js/app.js`:
+    Add the JS hooks in your `assets/js/app.js`. The hook names
+    must be `DatePicker` and `RangePicker`, the names the
+    components render in `phx-hook`:
 
-        import Hooks from "localize_datetime_inputs"
+        import Hooks from "../../deps/localize_datetime_inputs/priv/static/localize_datetime_inputs.js"
+
         let liveSocket = new LiveSocket("/live", Socket, {
           hooks: {
             DatePicker: Hooks.DatePicker,
-            DateRangePicker: Hooks.DateRangePicker
+            RangePicker: Hooks.RangePicker
           }
         })
+
+    The module is compiled only when the host application depends
+    on `:phoenix_live_view` and `:gettext`.
 
     ## Tolerance of invalid input
 
     These components sit on the render path and never raise on
     bad input — the page always renders. Specifically:
 
-    * **Unknown `:locale`** — formatting falls back to
-      whatever `Localize.Date.to_string/2` returns; on
-      failure the cell renders the ISO-8601 form of the
-      date (`2026-05-17`).
+    * **Unknown `:locale`** — renders as `en`. If a date cannot
+      be formatted it renders in its ISO 8601 form
+      (`2026-05-17`).
 
     * **Unknown `:calendar`** — date conversion uses a
       tolerant `Date.convert/2`; on failure the date is
@@ -37,28 +42,56 @@ if Code.ensure_loaded?(Phoenix.Component) and
       `Calendar.ISO`) and rendered using whatever pattern
       lookup succeeds.
 
-    * **Blank or unparseable `value`** — the visible text
-      input renders empty; the hidden ISO carrier stays
-      empty. `Localize.Inputs.Date.Parser.parse_date/2`
-      returns `{:ok, nil}` for blanks and
-      `{:error, %Localize.DateParseError{}}` for
-      garbage, never raises.
+    * **Blank or unparseable `value`** — a blank value renders
+      empty; text that does not parse renders as typed.
+      `Localize.Inputs.Date.Parser.parse_date/2` returns
+      `{:ok, nil}` for blanks and `{:error, exception}` for
+      garbage, and never raises.
 
     * **`date_range_input/1` child fields** — derives
       `{field}_from` and `{field}_to` with
       `String.to_existing_atom/1`, and keeps the name a string
       field when the atom does not exist. No atom is created.
 
-    * **`DatePickerLive` malformed cursor / month** — the
-      server-rendered grid uses tolerant `safe_convert/2` and
-      `safe_build_date/4` helpers. An invalid year/month
-      combo for the target calendar falls back to today
-      rather than 500ing the LiveView.
+    * **Attribute values of the wrong type** — a map or other
+      value that cannot be rendered as `:placeholder`, `:variant`,
+      `:display_format` or a class attribute is dropped.
+
+    * **`DatePickerLive` malformed cursor / month** — an invalid
+      year and month for the target calendar falls back to today
+      rather than crashing the LiveView.
 
     """
 
     use Phoenix.Component
     use Localize.Message.Sigils, backend: Localize.Inputs.Gettext
+
+    # The CLDR calendar type a calendar module names, mapped to the
+    # BCP 47 `Intl.DateTimeFormat` calendar identifier, so the JS
+    # hook's `Intl.DateTimeFormat({ calendar: ... })` call labels
+    # month and year strings correctly. Only the identifiers Intl
+    # recognises are listed; anything else falls through to
+    # "gregory" (the Intl default). The CLDR type is derived from
+    # the module and used only for this lookup.
+    @intl_calendar_map %{
+      gregorian: "gregory",
+      buddhist: "buddhist",
+      chinese: "chinese",
+      coptic: "coptic",
+      dangi: "dangi",
+      ethiopic: "ethiopic",
+      ethiopic_amete_alem: "ethioaa",
+      hebrew: "hebrew",
+      indian: "indian",
+      islamic: "islamic",
+      islamic_civil: "islamic-civil",
+      islamic_rgsa: "islamic-rgsa",
+      islamic_tbla: "islamic-tbla",
+      islamic_umalqura: "islamic-umalqura",
+      japanese: "japanese",
+      persian: "persian",
+      roc: "roc"
+    }
 
     # ── date_input + date_picker + date_range_input ──────────
 
@@ -84,6 +117,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
     grid renders in Gregorian; non-Gregorian grid rendering
     is a follow-on enhancement.
 
+    ### Arguments
+
+    * `assigns` — see the per-attribute documentation below.
+
     ### Attributes
 
     * `:form` — the `Phoenix.HTML.Form` the field belongs to.
@@ -101,12 +138,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
       pulled from `@form[@field]`.
 
     * `:locale` — display locale, as a string, an atom or a
-
-      `Localize.LanguageTag`. Defaults to `Localize.get_locale/0`.
-
-      It is validated once with `Localize.Inputs.Locale.resolve/1`;
-
-      an invalid locale renders as `en`.
+      `t:Localize.LanguageTag.t/0`. Defaults to
+      `Localize.get_locale/0`. It is validated once with
+      `Localize.Inputs.Locale.resolve/1`; an invalid locale
+      renders as `en`.
 
     * `:min`, `:max` — ISO date strings or `Date` structs.
 
@@ -116,10 +151,24 @@ if Code.ensure_loaded?(Phoenix.Component) and
       `:long`, `:full`. Controls the locale-formatted display
       shape; the wire value is always ISO.
 
+    * `:calendar` — the calendar module the date is shown and
+      typed in, such as `Calendrical.Hebrew`. Defaults to
+      `Calendar.ISO`. A value that is not a calendar module, such
+      as the CLDR calendar type `:hebrew`, renders in
+      `Calendar.ISO`.
+
+    * `:variant` — `:auto` (default), `:dropdown` or `:sheet`, the
+      popup's presentation.
+
     * `:js` — set to `false` to skip the `phx-hook` attribute.
 
     * `:class`, `:input_class`, `:button_class`,
-      `:overlay_class` — customisation hooks.
+      `:overlay_class` — extra classes for the input's parts.
+
+    ### Returns
+
+    * A `Phoenix.LiveView.Rendered` struct containing the input
+      markup.
 
     ### Examples
 
@@ -168,13 +217,14 @@ if Code.ensure_loaded?(Phoenix.Component) and
         class={["date-input-wrapper", @class]}
         id={"#{@id}-wrapper"}
         data-date-input
-        data-locale={to_string(@locale)}
-        data-display-format={Atom.to_string(@display_format)}
+        data-locale={locale_attr(@locale)}
+        data-first-day={first_day_attr(@locale)}
+        data-display-format={atom_attr(@display_format)}
         data-calendar={intl_calendar(@calendar)}
         data-min={date_attr(@min)}
         data-max={date_attr(@max)}
-        data-variant={to_string(@variant)}
-        phx-hook={if @js, do: "DatePicker"}
+        data-variant={atom_attr(@variant)}
+        phx-hook={hook_name(@js, "DatePicker")}
       >
         <input
           type="text"
@@ -274,6 +324,10 @@ if Code.ensure_loaded?(Phoenix.Component) and
     `Calendrical.Date.parse_range/2` passing the `{from, to}`
     tuple of the two values.
 
+    ### Arguments
+
+    * `assigns` — see the per-attribute documentation below.
+
     ### Attributes
 
     * `:form` — the `Phoenix.HTML.Form` the field belongs to.
@@ -294,11 +348,19 @@ if Code.ensure_loaded?(Phoenix.Component) and
       `:from` and `:to`) keys, each an ISO date string or
       `Date`. Otherwise each input takes its form field's value.
 
-    * `:locale`, `:min`, `:max`, `:display_format`, `:variant`,
-      `:js` — passed through to both inputs.
+    * `:locale`, `:min`, `:max`, `:display_format`, `:calendar`,
+      `:variant`, `:js` — passed through to both inputs.
 
-    * `:class`, `:input_class`, `:button_class`,
-      `:overlay_class` — customisation hooks.
+    * `:placeholder_from`, `:placeholder_to` — placeholder text
+      for each input.
+
+    * `:class` — extra classes for the wrapper; `:input_class`,
+      `:button_class`, `:overlay_class` — passed through to both
+      inputs.
+
+    ### Returns
+
+    * A `Phoenix.LiveView.Rendered` struct containing both inputs.
 
     ### Examples
 
@@ -385,7 +447,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     @doc """
     Locale-aware date-range input with a unified popup
     calendar (click start, then click end inside the same
-    grid). Pairs with `RangePicker` JS hook.
+    grid). Pairs with the `RangePicker` JS hook.
 
     Renders two text inputs (visible "from" and "to") plus a
     single shared trigger and overlay. The user clicks the
@@ -393,10 +455,16 @@ if Code.ensure_loaded?(Phoenix.Component) and
     hovers to preview, clicks again for the end. Both text
     inputs and both hidden ISO inputs populate.
 
-    Submits as `params[field] = %{"from" => "YYYY-MM-DD",
-    "to" => "YYYY-MM-DD"}`. Server-side, parse with
-    `Calendrical.Date.parse_range/2` passing the
-    `{from, to}` tuple.
+    Submits as `params[field] = %{"from" => text, "from_iso" =>
+    "YYYY-MM-DD", "to" => text, "to_iso" => "YYYY-MM-DD"}`, the
+    visible text in the locale's format beside each ISO date.
+    Server-side, read the ISO dates, or parse the text with
+    `Calendrical.Date.parse_range/2` passing the `{from, to}`
+    tuple.
+
+    ### Arguments
+
+    * `assigns` — see the per-attribute documentation below.
 
     ### Attributes
 
@@ -407,6 +475,11 @@ if Code.ensure_loaded?(Phoenix.Component) and
     `<name>[to]`, with the ISO carriers `<name>[from_iso]` and
     `<name>[to_iso]`, whether the name comes from the form
     field or from `:name`.
+
+    ### Returns
+
+    * A `Phoenix.LiveView.Rendered` struct containing the inputs
+      and the shared popup.
 
     ### Examples
 
@@ -443,17 +516,18 @@ if Code.ensure_loaded?(Phoenix.Component) and
         id={"#{@id}-wrapper"}
         data-date-input
         data-range-picker
-        data-locale={to_string(@locale)}
-        data-display-format={Atom.to_string(@display_format)}
+        data-locale={locale_attr(@locale)}
+        data-first-day={first_day_attr(@locale)}
+        data-display-format={atom_attr(@display_format)}
         data-calendar={intl_calendar(@calendar)}
         data-min={date_attr(@min)}
         data-max={date_attr(@max)}
-        data-variant={to_string(@variant)}
-        phx-hook={if @js, do: "RangePicker"}
+        data-variant={atom_attr(@variant)}
+        phx-hook={hook_name(@js, "RangePicker")}
       >
         <input
           type="text"
-          name={"#{@base_name}[from]"}
+          name={bracketed_name(@base_name, "from")}
           id={"#{@id}-from"}
           value={@formatted_from}
           class={["date-input-field", "range-from-field", @input_class]}
@@ -462,7 +536,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
         />
         <input
           type="hidden"
-          name={"#{@base_name}[from_iso]"}
+          name={bracketed_name(@base_name, "from_iso")}
           id={"#{@id}-from-iso"}
           value={iso_attr(@from_value)}
           data-range-picker-from
@@ -470,7 +544,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
         <span class="date-range-separator" aria-hidden="true">–</span>
         <input
           type="text"
-          name={"#{@base_name}[to]"}
+          name={bracketed_name(@base_name, "to")}
           id={"#{@id}-to"}
           value={@formatted_to}
           class={["date-input-field", "range-to-field", @input_class]}
@@ -479,7 +553,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
         />
         <input
           type="hidden"
-          name={"#{@base_name}[to_iso]"}
+          name={bracketed_name(@base_name, "to_iso")}
           id={"#{@id}-to-iso"}
           value={iso_attr(@to_value)}
           data-range-picker-to
@@ -547,11 +621,11 @@ if Code.ensure_loaded?(Phoenix.Component) and
       |> assign(:id, id)
       |> assign(:value, value)
       |> assign(:formatted_value, formatted)
-      |> assign_new(:placeholder, fn -> nil end)
-      |> assign_new(:class, fn -> nil end)
-      |> assign_new(:input_class, fn -> nil end)
-      |> assign_new(:button_class, fn -> nil end)
-      |> assign_new(:overlay_class, fn -> nil end)
+      |> assign(:placeholder, string_or_nil(assigns[:placeholder]))
+      |> assign(:class, class_value(assigns[:class]))
+      |> assign(:input_class, class_value(assigns[:input_class]))
+      |> assign(:button_class, class_value(assigns[:button_class]))
+      |> assign(:overlay_class, class_value(assigns[:overlay_class]))
     end
 
     # The child field (`<parent>_from` or `<parent>_to`) of the
@@ -586,12 +660,12 @@ if Code.ensure_loaded?(Phoenix.Component) and
       |> assign(:id, id)
       |> assign(:value_from, value_from)
       |> assign(:value_to, value_to)
-      |> assign_new(:placeholder_from, fn -> nil end)
-      |> assign_new(:placeholder_to, fn -> nil end)
-      |> assign_new(:class, fn -> nil end)
-      |> assign_new(:input_class, fn -> nil end)
-      |> assign_new(:button_class, fn -> nil end)
-      |> assign_new(:overlay_class, fn -> nil end)
+      |> assign(:placeholder_from, string_or_nil(assigns[:placeholder_from]))
+      |> assign(:placeholder_to, string_or_nil(assigns[:placeholder_to]))
+      |> assign(:class, class_value(assigns[:class]))
+      |> assign(:input_class, class_value(assigns[:input_class]))
+      |> assign(:button_class, class_value(assigns[:button_class]))
+      |> assign(:overlay_class, class_value(assigns[:overlay_class]))
     end
 
     defp assign_date_range_picker_common(assigns) do
@@ -613,12 +687,12 @@ if Code.ensure_loaded?(Phoenix.Component) and
         :formatted_to,
         format_date_for_display(to_value, locale, assigns.display_format, assigns.calendar)
       )
-      |> assign_new(:placeholder_from, fn -> nil end)
-      |> assign_new(:placeholder_to, fn -> nil end)
-      |> assign_new(:class, fn -> nil end)
-      |> assign_new(:input_class, fn -> nil end)
-      |> assign_new(:button_class, fn -> nil end)
-      |> assign_new(:overlay_class, fn -> nil end)
+      |> assign(:placeholder_from, string_or_nil(assigns[:placeholder_from]))
+      |> assign(:placeholder_to, string_or_nil(assigns[:placeholder_to]))
+      |> assign(:class, class_value(assigns[:class]))
+      |> assign(:input_class, class_value(assigns[:input_class]))
+      |> assign(:button_class, class_value(assigns[:button_class]))
+      |> assign(:overlay_class, class_value(assigns[:overlay_class]))
     end
 
     # A range value is a map with `from` and `to` keys, string or
@@ -636,17 +710,22 @@ if Code.ensure_loaded?(Phoenix.Component) and
       {nil, nil}
     end
 
-    defp format_date_for_display(nil, _locale, _format, _calendar), do: ""
-    defp format_date_for_display("", _locale, _format, _calendar), do: ""
+    defp format_date_for_display(nil, _locale, _format, _calendar) do
+      ""
+    end
 
-    defp format_date_for_display(%Date{} = date, locale, format, cldr_calendar) do
+    defp format_date_for_display("", _locale, _format, _calendar) do
+      ""
+    end
+
+    defp format_date_for_display(%Date{} = date, locale, format, calendar) do
       # `Localize.Date.to_string/2` dispatches its CLDR pattern
       # lookup on `date.calendar`, so a `Calendar.ISO` date
       # always renders under `:gregorian` even when the
       # component received `calendar: Calendrical.Japanese`.
       # Ensure the date is in the requested calendar before
       # formatting.
-      display_date = ensure_calendar(date, cldr_calendar)
+      display_date = ensure_calendar(date, calendar)
 
       case Localize.Date.to_string(display_date, locale: locale, format: format) do
         {:ok, string} -> string
@@ -654,14 +733,14 @@ if Code.ensure_loaded?(Phoenix.Component) and
       end
     end
 
-    defp format_date_for_display(string, locale, format, cldr_calendar)
+    defp format_date_for_display(string, locale, format, calendar)
          when is_binary(string) do
       # Pass `:calendar` so the parser interprets the input
       # under the requested calendar (e.g. `"令和8年5月17日"`
       # under `:japanese`) AND returns a `Date` already tagged
       # with the right calendar module — no second-stage
       # conversion needed.
-      case Localize.Inputs.Date.Parser.parse_date(string, locale: locale, calendar: cldr_calendar) do
+      case Localize.Inputs.Date.Parser.parse_date(string, locale: locale, calendar: calendar) do
         {:ok, date} ->
           case Localize.Date.to_string(date, locale: locale, format: format) do
             {:ok, formatted} -> formatted
@@ -673,13 +752,17 @@ if Code.ensure_loaded?(Phoenix.Component) and
       end
     end
 
-    defp format_date_for_display(_, _, _, _), do: ""
+    defp format_date_for_display(_, _, _, _) do
+      ""
+    end
 
     # No-op when the date is already in the requested
     # calendar; convert otherwise. A `:calendar` that is no
     # calendar module leaves the date alone, so a junk attr
     # renders rather than raising on the render path.
-    defp ensure_calendar(%Date{calendar: calendar} = date, calendar), do: date
+    defp ensure_calendar(%Date{calendar: calendar} = date, calendar) do
+      date
+    end
 
     defp ensure_calendar(%Date{} = date, calendar) when is_atom(calendar) do
       case Calendrical.validate_calendar(calendar) do
@@ -688,7 +771,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
       end
     end
 
-    defp ensure_calendar(date, _calendar), do: date
+    defp ensure_calendar(date, _calendar) do
+      date
+    end
 
     defp converted(date, calendar) do
       case Date.convert(date, calendar) do
@@ -697,10 +782,21 @@ if Code.ensure_loaded?(Phoenix.Component) and
       end
     end
 
-    defp date_attr(nil), do: nil
-    defp date_attr(%Date{} = d), do: Date.to_iso8601(d)
-    defp date_attr(string) when is_binary(string), do: string
-    defp date_attr(_), do: nil
+    defp date_attr(nil) do
+      nil
+    end
+
+    defp date_attr(%Date{} = d) do
+      Date.to_iso8601(d)
+    end
+
+    defp date_attr(string) when is_binary(string) do
+      string
+    end
+
+    defp date_attr(_) do
+      nil
+    end
 
     defp iso_attr(%Date{} = date) do
       Date.to_iso8601(date)
@@ -714,35 +810,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
       ""
     end
 
-    # Map the CLDR calendar type a calendar module names to the
-    # corresponding BCP-47
-    # `Intl.DateTimeFormat` calendar identifier so the JS
-    # hook's `Intl.DateTimeFormat({ calendar: ... })` call
-    # produces correctly-labelled month/year strings. Only
-    # the identifiers Intl recognises are returned; anything
-    # else falls through to "gregory" (the Intl default).
-    @intl_calendar_map %{
-      gregorian: "gregory",
-      buddhist: "buddhist",
-      chinese: "chinese",
-      coptic: "coptic",
-      dangi: "dangi",
-      ethiopic: "ethiopic",
-      ethiopic_amete_alem: "ethioaa",
-      hebrew: "hebrew",
-      indian: "indian",
-      islamic: "islamic",
-      islamic_civil: "islamic-civil",
-      islamic_rgsa: "islamic-rgsa",
-      islamic_tbla: "islamic-tbla",
-      islamic_umalqura: "islamic-umalqura",
-      japanese: "japanese",
-      persian: "persian",
-      roc: "roc"
-    }
-
-    defp intl_calendar(calendar),
-      do: Map.get(@intl_calendar_map, cldr_calendar_type(calendar), "gregory")
+    defp intl_calendar(calendar) do
+      Map.get(@intl_calendar_map, cldr_calendar_type(calendar), "gregory")
+    end
 
     # A calendar module names its own CLDR calendar type.
     # `Calendrical.validate_calendar/1` answers `Calendar.ISO` as
@@ -762,6 +832,78 @@ if Code.ensure_loaded?(Phoenix.Component) and
       else
         :gregorian
       end
+    end
+
+    # The hook is given the validated tag's BCP 47 form (`en-AU`,
+    # never the caller's `en_AU`), or nothing when not even `en`
+    # validated.
+    defp locale_attr(%Localize.LanguageTag{} = language_tag) do
+      Localize.LanguageTag.to_string(language_tag)
+    end
+
+    defp locale_attr(_locale) do
+      nil
+    end
+
+    # The locale's first day of the week, 1 (Monday) to 7 (Sunday),
+    # so the hook's grid starts where Localize says rather than where
+    # the browser's `Intl.Locale` week data, when it has any, does.
+    defp first_day_attr(%Localize.LanguageTag{} = language_tag) do
+      case Localize.Calendar.first_day_for_locale(language_tag) do
+        {:ok, day} -> Integer.to_string(day)
+        {:error, _exception} -> nil
+      end
+    end
+
+    defp first_day_attr(_locale) do
+      nil
+    end
+
+    defp atom_attr(value) when is_atom(value) and not is_nil(value) do
+      Atom.to_string(value)
+    end
+
+    defp atom_attr(_value) do
+      nil
+    end
+
+    defp hook_name(true, hook) do
+      hook
+    end
+
+    defp hook_name(_js, _hook) do
+      nil
+    end
+
+    defp bracketed_name(base_name, key) when is_binary(base_name) do
+      base_name <> "[" <> key <> "]"
+    end
+
+    defp bracketed_name(_base_name, _key) do
+      nil
+    end
+
+    defp string_or_nil(value) when is_binary(value) do
+      value
+    end
+
+    defp string_or_nil(_value) do
+      nil
+    end
+
+    # A class attribute is a string or a list of strings (and `nil`
+    # or `false` for a condition that did not hold); anything else
+    # is dropped rather than raised by the HTML encoder.
+    defp class_value(value) when is_binary(value) do
+      value
+    end
+
+    defp class_value(value) when is_list(value) do
+      Enum.filter(value, &is_binary/1)
+    end
+
+    defp class_value(_value) do
+      nil
     end
   end
 end

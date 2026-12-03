@@ -2,8 +2,7 @@ defmodule Localize.Inputs.Date.Validator do
   @moduledoc """
   Server-side validation for parsed date and date-range values.
 
-  Pure Elixir, no Ecto dependency. The Ecto changeset bridge is
-  in `Localize.Inputs.Date.Changeset`.
+  Pure Elixir, with no Ecto dependency.
 
   """
 
@@ -27,10 +26,13 @@ defmodule Localize.Inputs.Date.Validator do
 
   * `:max` — maximum allowed date.
 
-  * `:not_weekend` — when `true`, rejects Saturday and Sunday.
-    To customise which weekdays count as "weekend" per
-    locale, pass `:weekend_days` as a list of
-    1..7 (1 = Monday).
+  * `:not_weekend` — when `true`, rejects a date that falls on a
+    weekend day.
+
+  * `:weekend_days` — the weekend days as a list of days of the
+    week numbered from 1 (Monday) to 7 (Sunday), whatever the
+    date's calendar. The default is `[6, 7]`, Saturday and
+    Sunday.
 
   * `:on_or_after` — alias for `:min`. When both are given,
     the stricter (later) bound wins.
@@ -38,13 +40,7 @@ defmodule Localize.Inputs.Date.Validator do
   * `:on_or_before` — alias for `:max`. When both are given,
     the stricter (earlier) bound wins.
 
-  * `:business_days_only` — when `true`, rejects any date
-    falling on the locale's weekend (per `:weekend_days` or
-    the default `[6, 7]` = Sat/Sun). Equivalent to
-    `:not_weekend` but with the more business-domain
-    naming. Future extensions may also reject locale-aware
-    public holidays via a `:holidays` option (not yet
-    wired).
+  * `:business_days_only` — a synonym for `:not_weekend`.
 
   ### Returns
 
@@ -81,7 +77,7 @@ defmodule Localize.Inputs.Date.Validator do
       |> check_date_weekend(value, options)
       |> Enum.reverse()
 
-    if errors == [], do: :ok, else: {:error, ValidationError.exception(errors: errors)}
+    to_result(errors)
   end
 
   # Fold `:on_or_after` / `:on_or_before` aliases into
@@ -107,8 +103,13 @@ defmodule Localize.Inputs.Date.Validator do
     end
   end
 
-  defp keep_later(a, b), do: pick_date(a, b, :gt)
-  defp keep_earlier(a, b), do: pick_date(a, b, :lt)
+  defp keep_later(a, b) do
+    pick_date(a, b, :gt)
+  end
+
+  defp keep_earlier(a, b) do
+    pick_date(a, b, :lt)
+  end
 
   defp pick_date(a, b, preferred_cmp) do
     case {to_date(a), to_date(b)} do
@@ -191,7 +192,15 @@ defmodule Localize.Inputs.Date.Validator do
       |> check_range_span(value, options)
       |> Enum.reverse()
 
-    if errors == [], do: :ok, else: {:error, ValidationError.exception(errors: errors)}
+    to_result(errors)
+  end
+
+  defp to_result([]) do
+    :ok
+  end
+
+  defp to_result([_ | _] = errors) do
+    {:error, ValidationError.exception(errors: errors)}
   end
 
   # ── Date checks ─────────────────────────────────────────────
@@ -204,9 +213,13 @@ defmodule Localize.Inputs.Date.Validator do
     end
   end
 
-  defp check_date_required(errors, _value, _options), do: errors
+  defp check_date_required(errors, _value, _options) do
+    errors
+  end
 
-  defp check_date_range(errors, nil, _options), do: errors
+  defp check_date_range(errors, nil, _options) do
+    errors
+  end
 
   defp check_date_range(errors, %Date{} = value, options) do
     errors
@@ -214,9 +227,13 @@ defmodule Localize.Inputs.Date.Validator do
     |> maybe_check_date_max(value, Keyword.get(options, :max))
   end
 
-  defp check_date_range(errors, _, _), do: errors
+  defp check_date_range(errors, _, _) do
+    errors
+  end
 
-  defp maybe_check_date_min(errors, _value, nil), do: errors
+  defp maybe_check_date_min(errors, _value, nil) do
+    errors
+  end
 
   defp maybe_check_date_min(errors, value, min) do
     case to_date(min) do
@@ -232,7 +249,9 @@ defmodule Localize.Inputs.Date.Validator do
     end
   end
 
-  defp maybe_check_date_max(errors, _value, nil), do: errors
+  defp maybe_check_date_max(errors, _value, nil) do
+    errors
+  end
 
   defp maybe_check_date_max(errors, value, max) do
     case to_date(max) do
@@ -248,23 +267,36 @@ defmodule Localize.Inputs.Date.Validator do
     end
   end
 
-  defp check_date_weekend(errors, nil, _options), do: errors
+  defp check_date_weekend(errors, nil, _options) do
+    errors
+  end
 
   defp check_date_weekend(errors, %Date{} = value, options) do
-    if Keyword.get(options, :not_weekend, false) do
-      weekend = Keyword.get(options, :weekend_days, [6, 7])
-
-      if Date.day_of_week(value) in weekend do
-        [{:weekend, "must not fall on a weekend"} | errors]
-      else
-        errors
-      end
+    if Keyword.get(options, :not_weekend, false) and weekend_day?(value, options) do
+      [{:weekend, "must not fall on a weekend"} | errors]
     else
       errors
     end
   end
 
-  defp check_date_weekend(errors, _, _), do: errors
+  defp check_date_weekend(errors, _, _) do
+    errors
+  end
+
+  # Days are numbered from Monday, 1, to Sunday, 7, in every
+  # calendar: a calendar's own default week may start on another
+  # day (Sunday in `Calendrical.Hebrew`, Saturday in
+  # `Calendrical.Persian`). A `:weekend_days` that is not a list
+  # is the default.
+  defp weekend_day?(date, options) do
+    weekend =
+      case Keyword.get(options, :weekend_days) do
+        [_ | _] = days -> days
+        _other -> [6, 7]
+      end
+
+    Date.day_of_week(date, :monday) in weekend
+  end
 
   # ── Range checks ────────────────────────────────────────────
 
@@ -276,9 +308,13 @@ defmodule Localize.Inputs.Date.Validator do
     end
   end
 
-  defp check_range_required(errors, _value, _options), do: errors
+  defp check_range_required(errors, _value, _options) do
+    errors
+  end
 
-  defp check_range_inversion(errors, nil, _options), do: errors
+  defp check_range_inversion(errors, nil, _options) do
+    errors
+  end
 
   defp check_range_inversion(errors, %Date.Range{step: step}, options) do
     disallow = Keyword.get(options, :disallow_inverted, false)
@@ -290,9 +326,13 @@ defmodule Localize.Inputs.Date.Validator do
     end
   end
 
-  defp check_range_inversion(errors, _, _), do: errors
+  defp check_range_inversion(errors, _, _) do
+    errors
+  end
 
-  defp check_range_endpoints(errors, nil, _options), do: errors
+  defp check_range_endpoints(errors, nil, _options) do
+    errors
+  end
 
   defp check_range_endpoints(errors, %Date.Range{first: first, last: last}, options) do
     errors
@@ -300,9 +340,13 @@ defmodule Localize.Inputs.Date.Validator do
     |> maybe_check_date_max(last, Keyword.get(options, :max))
   end
 
-  defp check_range_endpoints(errors, _, _), do: errors
+  defp check_range_endpoints(errors, _, _) do
+    errors
+  end
 
-  defp check_range_span(errors, nil, _options), do: errors
+  defp check_range_span(errors, nil, _options) do
+    errors
+  end
 
   defp check_range_span(errors, %Date.Range{first: first, last: last}, options) do
     span = abs(Date.diff(last, first)) + 1
@@ -312,9 +356,13 @@ defmodule Localize.Inputs.Date.Validator do
     |> maybe_check_max_span(span, Keyword.get(options, :max_span))
   end
 
-  defp check_range_span(errors, _, _), do: errors
+  defp check_range_span(errors, _, _) do
+    errors
+  end
 
-  defp maybe_check_min_span(errors, _span, nil), do: errors
+  defp maybe_check_min_span(errors, _span, nil) do
+    errors
+  end
 
   defp maybe_check_min_span(errors, span, min_span) when is_integer(min_span) do
     if span < min_span do
@@ -324,7 +372,13 @@ defmodule Localize.Inputs.Date.Validator do
     end
   end
 
-  defp maybe_check_max_span(errors, _span, nil), do: errors
+  defp maybe_check_min_span(errors, _span, _min_span) do
+    errors
+  end
+
+  defp maybe_check_max_span(errors, _span, nil) do
+    errors
+  end
 
   defp maybe_check_max_span(errors, span, max_span) when is_integer(max_span) do
     if span > max_span do
@@ -334,10 +388,16 @@ defmodule Localize.Inputs.Date.Validator do
     end
   end
 
+  defp maybe_check_max_span(errors, _span, _max_span) do
+    errors
+  end
+
   # Accept Date structs, ISO-8601 strings, or anything we can
   # coerce. Returns `:error` for nil/garbage rather than
   # raising so the caller can silently skip the bound.
-  defp to_date(%Date{} = date), do: {:ok, date}
+  defp to_date(%Date{} = date) do
+    {:ok, date}
+  end
 
   defp to_date(string) when is_binary(string) do
     case Date.from_iso8601(string) do
@@ -346,5 +406,7 @@ defmodule Localize.Inputs.Date.Validator do
     end
   end
 
-  defp to_date(_), do: :error
+  defp to_date(_) do
+    :error
+  end
 end

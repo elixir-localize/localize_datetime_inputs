@@ -46,7 +46,7 @@ defmodule Localize.DateTimeInputs.MixProject do
       maintainers: ["Kip Cole"],
       licenses: ["Apache-2.0"],
       links: links(),
-      files: ~w(lib priv mix.exs README.md CHANGELOG.md LICENSE.md)
+      files: ~w(lib priv mix.exs README.md CHANGELOG.md LICENSE*)
     ]
   end
 
@@ -63,7 +63,17 @@ defmodule Localize.DateTimeInputs.MixProject do
       source_ref: "v#{@version}",
       main: "readme",
       extras: ["README.md", "CHANGELOG.md", "LICENSE.md"],
-      formatters: ["html", "markdown"]
+      formatters: ["html", "markdown"],
+      groups_for_modules: [
+        Components: [
+          Localize.Inputs.Date.Components,
+          Localize.Inputs.Date.Components.DatePickerLive
+        ],
+        "Parsing and validation": [
+          Localize.Inputs.Date.Parser,
+          Localize.Inputs.Date.Validator
+        ]
+      ]
     ]
   end
 
@@ -89,6 +99,11 @@ defmodule Localize.DateTimeInputs.MixProject do
     end
   end
 
-  defp elixirc_paths(:test), do: ["lib", "test/support"]
-  defp elixirc_paths(_), do: ["lib"]
+  defp elixirc_paths(:test) do
+    ["lib", "test/support"]
+  end
+
+  defp elixirc_paths(_) do
+    ["lib"]
+  end
 end

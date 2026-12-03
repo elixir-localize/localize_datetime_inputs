@@ -22,6 +22,18 @@
 
 * `DatePickerLive` starts its week on the locale's first day and names the weekdays in the grid's calendar module; on Localize 1.12 every grid started on Monday with placeholder names.
 
+* `DatePickerLive` puts each day under its own weekday in a calendar whose week starts on another day (Hebrew, Persian, Islamic, Coptic, Ethiopic), and steps through a thirteenth month (a Hebrew leap year, every Coptic and Ethiopic year).
+
+* `DatePickerLive` submits the ISO date as `<field>_iso`, as `date_input/1` does (its hidden input had no name), and renders without a form, from `:name` and `:value`.
+
+* `Localize.Inputs.Date.Validator` numbers `:weekend_days` from Monday in every calendar, so a Friday in `Calendrical.Hebrew` is no longer a weekend day; a span bound or weekend list of the wrong type is ignored, not raised.
+
+* The README and setup docs register the range hook as `RangePicker`, the name the component renders; `DateRangePicker` left `date_range_picker/1` without its hook.
+
+* The components no longer raise on a map given as `:placeholder`, `:variant`, `:display_format` or a class attribute, and `date_range_picker/1` with neither form nor name no longer names its inputs `[from]` and `[to]`.
+
+* The date inputs render the locale's first day of the week as `data-first-day`, which the hooks read before the browser's `Intl.Locale` week data.
+
 ## [v0.3.0] — 2026-10-31
 
 ### Breaking changes
@@ -54,13 +66,13 @@
 
 ## [v0.1.2] — 2026-05-17
 
-### Bug Fixes
+### Fixed
 
 * `date_range_input/1` no longer 500s when the consumer's form is built without pre-declaring the derived `:<field>_from` / `:<field>_to` atoms (e.g. a standalone playground page or a `Phoenix.HTML.FormData.to_form/2` map with bare keys). 0.1.1's `String.to_existing_atom/1` raised `ArgumentError` in that case; the derivation now prefers `to_existing_atom` and falls back to `to_atom` when the atom hasn't been loaded yet. The `@field` attr is a developer-supplied component attribute bounded by source code, so the atom-table-safety rule (no `to_atom` on untrusted input) doesn't apply.
 
 ## [v0.1.1] — 2026-05-17
 
-### Bug Fixes
+### Fixed
 
 * `<.date_input>` and `DatePickerLive` no longer raise on a date that can't be converted into the requested calendar. `Date.convert!/2` and `Date.new!/3,4` replaced throughout with tolerant `safe_convert/2` and `safe_build_date/4` helpers that fall back to the input date or today rather than crashing the render path.
 

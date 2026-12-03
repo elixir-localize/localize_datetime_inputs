@@ -10,16 +10,17 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
     renders the grid **in the configured calendar's own
     month structure** — Hebrew months span Hebrew month
     boundaries, Islamic months wrap at the Islamic month
-    end, Persian Esfand has 29 or 30 days depending on the
-    33-year cycle, and so on. Calendar arithmetic delegates
-    to the Calendrical Calendar behaviour module (`Date.add/2`,
-    `Date.day_of_week/1`, `Date.days_in_month/1`).
+    end, Persian Esfand has 29 or 30 days, a Hebrew leap year
+    and every Coptic and Ethiopic year have thirteen months, and
+    so on. Calendar arithmetic goes through the calendar module
+    (`Date.add/2`, `Date.day_of_week/2`, `months_in_year/1`).
 
-    Wire format on the form is the same as `<.date_input>`:
-    ISO-8601 (`YYYY-MM-DD`, Gregorian) via the embedded hidden
-    input. Server-side, parse with
-    `Localize.Inputs.Date.Parser.parse_date/2` or just read
-    `params[field]` directly.
+    The wire format is the same as `<.date_input>`'s: the
+    visible, locale-formatted text under the field's name and the
+    ISO 8601 date (`YYYY-MM-DD`, in `Calendar.ISO`) under the
+    same name suffixed `_iso` (`params["event"]["date_iso"]` for
+    the field `event[date]`). Read the ISO date, or parse the text
+    with `Localize.Inputs.Date.Parser.parse_date/2`.
 
     ## Usage
 
@@ -40,6 +41,10 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
 
     * `:field` — the form field as an atom.
 
+    * `:name` and `:value` — a name and an ISO date string or
+      `Date`, for a picker that belongs to no form. A name takes
+      precedence over `:form` and `:field`.
+
     * `:calendar` — a calendar module (`Calendar.ISO`,
       `Calendrical.Hebrew`, `Calendrical.Islamic.Civil`,
       `Calendrical.Persian`, `Calendrical.Japanese`,
@@ -49,12 +54,11 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
       `Calendar.ISO`.
 
     * `:locale` — display locale, as a string, an atom or a
-
-      `Localize.LanguageTag`. Defaults to `Localize.get_locale/0`.
-
-      It is validated once with `Localize.Inputs.Locale.resolve/1`;
-
-      an invalid locale renders as `en`.
+      `t:Localize.LanguageTag.t/0`. Defaults to
+      `Localize.get_locale/0`. It is validated once with
+      `Localize.Inputs.Locale.resolve/1`; an invalid locale
+      renders as `en`. The grid's week starts on the locale's
+      first day.
 
     * `:min`, `:max` — bounds as ISO strings or `Date`
       structs. Cells outside the bounds render as
@@ -64,8 +68,10 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
       (default), `:long`, `:full`. Controls the visible
       text-input formatting (the wire value is always ISO).
 
+    * `:placeholder` — placeholder text for the text input.
+
     * `:class`, `:input_class`, `:button_class`,
-      `:overlay_class` — customisation hooks.
+      `:overlay_class` — extra classes for the picker's parts.
 
     """
 
@@ -81,9 +87,9 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
     def update(assigns, socket) do
       locale = Localize.Inputs.Locale.resolve(Map.get(assigns, :locale))
       calendar_module = calendar_module(Map.get(assigns, :calendar, Calendar.ISO))
-      field_struct = assigns.form[assigns.field]
+      %{name: name, value: value} = Localize.Inputs.Field.resolve(assigns)
 
-      iso_value = iso_value_for(field_struct)
+      iso_value = iso_value_for(value)
       selected_iso_date = parse_iso_date(iso_value)
       cursor = derive_cursor(socket.assigns, selected_iso_date, calendar_module)
 
@@ -92,7 +98,7 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
         |> assign(assigns)
         |> assign(:locale, locale)
         |> assign(:calendar_module, calendar_module)
-        |> assign(:field_struct, field_struct)
+        |> assign(:name, name)
         |> assign(:iso_value, iso_value || "")
         |> assign(:selected_iso_date, selected_iso_date)
         |> assign(:cursor, cursor)
@@ -112,15 +118,23 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
       {:ok, socket}
     end
 
-    defp iso_value_for(field_struct) do
-      case field_struct.value do
-        %Date{} = date -> Date.to_iso8601(date)
-        value when is_binary(value) and value != "" -> value
-        _ -> nil
-      end
+    defp iso_value_for(%Date{} = date) do
+      date
+      |> safe_convert(Calendar.ISO)
+      |> Date.to_iso8601()
     end
 
-    defp parse_iso_date(nil), do: nil
+    defp iso_value_for(value) when is_binary(value) and value != "" do
+      value
+    end
+
+    defp iso_value_for(_value) do
+      nil
+    end
+
+    defp parse_iso_date(nil) do
+      nil
+    end
 
     defp parse_iso_date(iso_value) do
       case Date.from_iso8601(iso_value) do
@@ -139,14 +153,16 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
     end
 
     def handle_event("prev_month", _params, socket) do
-      {:noreply, assign(socket, cursor: shift_cursor(socket.assigns.cursor, -1))}
+      cursor = shift_cursor(socket.assigns.cursor, -1, socket.assigns.calendar_module)
+      {:noreply, assign(socket, cursor: cursor)}
     end
 
     def handle_event("next_month", _params, socket) do
-      {:noreply, assign(socket, cursor: shift_cursor(socket.assigns.cursor, 1))}
+      cursor = shift_cursor(socket.assigns.cursor, 1, socket.assigns.calendar_module)
+      {:noreply, assign(socket, cursor: cursor)}
     end
 
-    def handle_event("select_day", %{"iso" => iso}, socket) do
+    def handle_event("select_day", %{"iso" => iso}, socket) when is_binary(iso) do
       case Date.from_iso8601(iso) do
         {:ok, date} ->
           calendar = socket.assigns.calendar_module
@@ -169,6 +185,10 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
       end
     end
 
+    def handle_event("select_day", _params, socket) do
+      {:noreply, socket}
+    end
+
     @impl true
     def render(assigns) do
       assigns = assign(assigns, :grid, build_grid(assigns))
@@ -177,7 +197,7 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
       <div class={["date-input-wrapper", "date-picker-live", @class]} id={@id} data-date-input>
         <input
           type="text"
-          name={@field_struct.name}
+          name={@name}
           id={"#{@id}-text"}
           value={@formatted_value}
           class={["date-input-field", @input_class]}
@@ -185,14 +205,19 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
           placeholder={@placeholder}
           readonly
         />
-        <input type="hidden" id={"#{@id}-iso"} value={@iso_value} />
+        <input
+          type="hidden"
+          name={Localize.Inputs.Field.suffixed_name(@name, "_iso")}
+          id={"#{@id}-iso"}
+          value={@iso_value}
+        />
         <button
           type="button"
           class={["date-input-trigger", @button_class]}
           phx-click="toggle"
           phx-target={@myself}
           aria-haspopup="dialog"
-          aria-expanded={to_string(@open)}
+          aria-expanded={expanded_attr(@open)}
           aria-label={~t"Open calendar"}
         >
           <span aria-hidden="true">📅</span>
@@ -245,11 +270,11 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
                       cell.is_today && "is-today",
                       cell.disabled && "is-disabled"
                     ]}
-                    phx-click={if(not cell.disabled, do: "select_day")}
+                    phx-click={select_event(cell.disabled)}
                     phx-value-iso={cell.iso}
                     phx-target={@myself}
-                    aria-disabled={if(cell.disabled, do: "true")}
-                    aria-selected={if(cell.is_selected, do: "true")}
+                    aria-disabled={true_attr(cell.disabled)}
+                    aria-selected={true_attr(cell.is_selected)}
                   >{cell.day_label}</button>
                 </td>
               </tr>
@@ -292,9 +317,26 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
       end
     end
 
-    defp shift_cursor(%{year: year, month: month}, delta) do
-      total = year * 12 + (month - 1) + delta
-      %{year: div(total, 12), month: rem(total, 12) + 1}
+    # Months are counted in the grid's calendar: a Hebrew leap year
+    # and every Coptic and Ethiopic year have thirteen.
+    defp shift_cursor(%{year: year, month: month}, 1, calendar) do
+      if month >= months_in_year(calendar, year) do
+        %{year: year + 1, month: 1}
+      else
+        %{year: year, month: month + 1}
+      end
+    end
+
+    defp shift_cursor(%{year: year, month: 1}, -1, calendar) do
+      %{year: year - 1, month: months_in_year(calendar, year - 1)}
+    end
+
+    defp shift_cursor(%{year: year, month: month}, -1, _calendar) do
+      %{year: year, month: month - 1}
+    end
+
+    defp months_in_year(calendar, year) do
+      calendar.months_in_year(year)
     end
 
     # Build a 6×7 grid for `cursor` in `calendar_module`.
@@ -307,7 +349,7 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
       locale = assigns.locale
 
       first_of_month = safe_build_date(cursor.year, cursor.month, 1, calendar)
-      first_dow = Date.day_of_week(first_of_month)
+      first_dow = Date.day_of_week(first_of_month, :monday)
       first_day_of_week = first_day_for_locale(locale)
       offset = rem(first_dow - first_day_of_week + 7, 7)
       grid_start = Date.add(first_of_month, -offset)
@@ -371,7 +413,9 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
     # Tolerant `Date.convert`: returns the input untouched if
     # conversion fails (so callers always get back a valid
     # `%Date{}` for display arithmetic).
-    defp safe_convert(%Date{calendar: target} = date, target), do: date
+    defp safe_convert(%Date{calendar: target} = date, target) do
+      date
+    end
 
     defp safe_convert(%Date{} = date, target) do
       case Date.convert(date, target) do
@@ -419,7 +463,9 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
       end
     end
 
-    defp format_for_display(nil, _locale, _calendar_module, _assigns), do: ""
+    defp format_for_display(nil, _locale, _calendar_module, _assigns) do
+      ""
+    end
 
     defp format_for_display(%Date{} = date, locale, calendar_module, assigns) do
       format = Map.get(assigns, :display_format, :medium)
@@ -440,16 +486,66 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
       end
     end
 
-    defp today_iso, do: Date.to_iso8601(Date.utc_today())
+    defp today_iso do
+      Date.to_iso8601(Date.utc_today())
+    end
 
-    defp to_iso_attr(nil), do: nil
-    defp to_iso_attr(%Date{} = d), do: Date.to_iso8601(d)
-    defp to_iso_attr(s) when is_binary(s), do: s
-    defp to_iso_attr(_), do: nil
+    defp to_iso_attr(nil) do
+      nil
+    end
 
-    defp out_of_range?(_iso, nil, nil), do: false
-    defp out_of_range?(iso, min, nil), do: iso < min
-    defp out_of_range?(iso, nil, max), do: iso > max
-    defp out_of_range?(iso, min, max), do: iso < min or iso > max
+    defp to_iso_attr(%Date{} = date) do
+      date
+      |> safe_convert(Calendar.ISO)
+      |> Date.to_iso8601()
+    end
+
+    defp to_iso_attr(string) when is_binary(string) do
+      string
+    end
+
+    defp to_iso_attr(_) do
+      nil
+    end
+
+    defp out_of_range?(_iso, nil, nil) do
+      false
+    end
+
+    defp out_of_range?(iso, min, nil) do
+      iso < min
+    end
+
+    defp out_of_range?(iso, nil, max) do
+      iso > max
+    end
+
+    defp out_of_range?(iso, min, max) do
+      iso < min or iso > max
+    end
+
+    defp expanded_attr(true) do
+      "true"
+    end
+
+    defp expanded_attr(_open) do
+      "false"
+    end
+
+    defp true_attr(true) do
+      "true"
+    end
+
+    defp true_attr(_value) do
+      nil
+    end
+
+    defp select_event(true) do
+      nil
+    end
+
+    defp select_event(_disabled) do
+      "select_day"
+    end
   end
 end

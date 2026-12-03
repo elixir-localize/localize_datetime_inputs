@@ -100,8 +100,14 @@ defmodule Localize.Inputs.Date.Parser do
   @spec parse_date(term(), Keyword.t()) ::
           {:ok, Date.t() | nil} | {:error, Exception.t()}
   def parse_date(string, options \\ [])
-  def parse_date(nil, _options), do: {:ok, nil}
-  def parse_date("", _options), do: {:ok, nil}
+
+  def parse_date(nil, _options) do
+    {:ok, nil}
+  end
+
+  def parse_date("", _options) do
+    {:ok, nil}
+  end
 
   def parse_date(string, options) when is_binary(string) do
     {return_calendar, options} = Keyword.pop(options, :return_calendar, :native)
@@ -145,8 +151,13 @@ defmodule Localize.Inputs.Date.Parser do
     end
   end
 
-  defp in_return_calendar(date, :native), do: {:ok, date}
-  defp in_return_calendar(date, :iso), do: Calendrical.convert(date, Calendar.ISO)
+  defp in_return_calendar(date, :native) do
+    {:ok, date}
+  end
+
+  defp in_return_calendar(date, :iso) do
+    Calendrical.convert(date, Calendar.ISO)
+  end
 
   defp in_return_calendar(_date, return_calendar) do
     {:error,

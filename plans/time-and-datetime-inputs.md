@@ -1,5 +1,7 @@
 # Time and datetime inputs
 
+**Status:** draft, 2026-12-02
+
 The package is named `localize_datetime_inputs` and ships date components only. This plan closes that gap.
 
 ## Current state
