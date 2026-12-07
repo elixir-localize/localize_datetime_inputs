@@ -84,7 +84,8 @@ defmodule Localize.DateTimeInputs.MixProject do
       {:localize_inputs_core, "~> 0.3"},
       {:phoenix_html, "~> 4.0", optional: true},
       {:phoenix_live_view, "~> 1.0", optional: true},
-      {:gettext, "~> 1.0", optional: true},
+      # Not optional: Localize requires it, so every application has it.
+      {:gettext, "~> 1.0"},
       {:ex_doc, "~> 0.30", only: [:dev, :release], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: :dev, runtime: false}
