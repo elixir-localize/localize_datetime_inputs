@@ -4,8 +4,12 @@ Work on the locale-aware date inputs. Items 32 and 33 come from the Mishka CMS r
 
 ## Done
 
-* [x] **Weekday names by calendar module** — `DatePickerLive` calls `Localize.Calendar.days/2` with the grid's calendar module and matches `{:ok, day}` from `first_day_for_locale/1`; requires localize ~> 1.12. 2026-12-01, unreleased.
+* [x] **Picker open through a patch** — an open date or range picker survives a LiveView patch, so the range picker's second click works in a `phx-change` form. 2026-12-10, v0.4.1.
 
-* [x] **Validated locale** — the components resolve `:locale` through `Localize.Inputs.Locale.resolve/1`, so the hook gets the language tag (`en-AU`, not `en_AU`) and an invalid locale renders as `en`. 2026-11-30, unreleased.
+* [x] **Parse with Localize directly** — `parse_date/2` calls `Localize.Date.parse/2` rather than the Calendrical delegate. 2026-12-10, v0.4.1.
 
-* [x] **Name and value mode** — bare `:name`, `:id` and `:value` in place of `:form` and `:field`, through `Localize.Inputs.Field` in `localize_inputs_core`. 2026-11-28, unreleased.
+* [x] **Weekday names by calendar module** — `DatePickerLive` calls `Localize.Calendar.days/2` with the grid's calendar module and matches `{:ok, day}` from `first_day_for_locale/1`; requires localize ~> 1.12. 2026-12-01, v0.4.0.
+
+* [x] **Validated locale** — the components resolve `:locale` through `Localize.Inputs.Locale.resolve/1`, so the hook gets the language tag (`en-AU`, not `en_AU`) and an invalid locale renders as `en`. 2026-11-30, v0.4.0.
+
+* [x] **Name and value mode** — bare `:name`, `:id` and `:value` in place of `:form` and `:field`, through `Localize.Inputs.Field` in `localize_inputs_core`. 2026-11-28, v0.4.0.

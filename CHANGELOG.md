@@ -1,6 +1,6 @@
 # Changelog
 
-## [v0.4.1] — Unreleased
+## [v0.4.1] — 2026-12-10
 
 ### Added
 
@@ -9,6 +9,10 @@
 ### Changed
 
 * `Localize.Inputs.Date.Parser.parse_date/2` calls `Localize.Date.parse/2` directly rather than its `Calendrical.Date.parse/2` delegate, and the component docs point at `Localize.Interval.parse/2` for ranges. Results are unchanged.
+
+### Fixed
+
+* An open date or range picker stays open through a LiveView patch, so in a `phx-change` form the range picker's second click lands in the grid instead of a closed popup. Focus returns to the day it was on.
 
 ## [v0.4.0] — 2026-12-07
 

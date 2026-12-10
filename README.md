@@ -110,4 +110,4 @@ Full documentation is at [https://hexdocs.pm/localize_datetime_inputs](https://h
 
 ## License
 
-Apache License 2.0; see [LICENSE.md](https://github.com/elixir-localize/localize_datetime_inputs/blob/v0.4.0/LICENSE.md).
+Apache License 2.0; see [LICENSE.md](https://github.com/elixir-localize/localize_datetime_inputs/blob/v0.4.1/LICENSE.md).

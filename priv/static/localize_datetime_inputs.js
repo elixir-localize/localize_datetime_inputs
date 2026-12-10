@@ -31,6 +31,10 @@
 
 const DATE_PICKER_SHEET_BREAKPOINT_PX = 600;
 
+// Sent to a picker's wrapper to have it close itself, as opening
+// another picker does.
+const CLOSE_EVENT = "localize-inputs:close-date-picker";
+
 function parseIsoDate(value) {
   if (!value) return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -175,6 +179,8 @@ export const DatePicker = {
     this.textInput?.addEventListener("blur", this.onTextChange);
     this.textInput?.addEventListener("click", this.onTextClick);
     this.el.addEventListener("focusout", this.onWrapperFocusOut);
+    this.onCloseRequest = () => this.close({ refocus: false });
+    this.el.addEventListener(CLOSE_EVENT, this.onCloseRequest);
 
     this.applySheetVariant();
     this.render();
@@ -191,7 +197,31 @@ export const DatePicker = {
     this.textInput?.removeEventListener("blur", this.onTextChange);
     this.textInput?.removeEventListener("click", this.onTextClick);
     this.el.removeEventListener("focusout", this.onWrapperFocusOut);
+    this.el.removeEventListener(CLOSE_EVENT, this.onCloseRequest);
     document.removeEventListener("click", this.onDocClick);
+  },
+
+  // The overlay is rendered by the server closed (`hidden`) with an
+  // empty grid, so a LiveView patch while it is open, such as the
+  // `change` a range picker's first click sends in a `phx-change`
+  // form, hides it again and empties the grid. Note the focused day
+  // before the patch, and reopen, redraw and refocus after it.
+  beforeUpdate() {
+    const active = document.activeElement;
+    this.focusedIso =
+      this.isOpen && this.overlay.contains(active) ? active.dataset.dateIso || null : null;
+  },
+
+  updated() {
+    if (!this.isOpen) return;
+    this.overlay.hidden = false;
+    this.trigger.setAttribute("aria-expanded", "true");
+    this.applySheetVariant();
+    if (!this.el.classList.contains("is-sheet")) this.positionOverlay();
+    this.render();
+    if (this.focusedIso) {
+      this.grid?.querySelector(`[data-date-iso="${this.focusedIso}"]`)?.focus();
+    }
   },
 
   applySheetVariant() {
@@ -209,6 +239,7 @@ export const DatePicker = {
     // simultaneously and their popovers visually overlap.
     closeOtherDatePickers(this.el);
 
+    this.isOpen = true;
     this.overlay.hidden = false;
     this.trigger.setAttribute("aria-expanded", "true");
     this.applySheetVariant();
@@ -228,6 +259,7 @@ export const DatePicker = {
   },
 
   close({ refocus = true } = {}) {
+    this.isOpen = false;
     this.overlay.hidden = true;
     this.trigger.setAttribute("aria-expanded", "false");
     document.removeEventListener("click", this.onDocClick);
@@ -721,9 +753,9 @@ function closeOtherDatePickers(currentWrapper) {
     if (wrapper === currentWrapper) return;
     const overlay = wrapper.querySelector("[data-date-picker-overlay]");
     if (overlay && !overlay.hidden) {
-      overlay.hidden = true;
-      const trigger = wrapper.querySelector("[data-date-picker-trigger]");
-      trigger?.setAttribute("aria-expanded", "false");
+      // The picker's own close() keeps its open state in step, so a
+      // later patch does not reopen it.
+      wrapper.dispatchEvent(new CustomEvent(CLOSE_EVENT));
     }
   });
 }

@@ -1,6 +1,6 @@
 {
   "name": "localize_datetime_inputs",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Phoenix LiveView hooks for Localize.Inputs.Date: locale-aware date and date-range picker grids.",
   "license": "Apache-2.0",
   "type": "module",
