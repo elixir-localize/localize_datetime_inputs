@@ -6,6 +6,10 @@
 
 * A `package.json`, shipped in the Hex package, so the hooks import as `"localize_datetime_inputs"` where Phoenix's esbuild config puts `deps` on `NODE_PATH`.
 
+### Changed
+
+* `Localize.Inputs.Date.Parser.parse_date/2` calls `Localize.Date.parse/2` directly rather than its `Calendrical.Date.parse/2` delegate, and the component docs point at `Localize.Interval.parse/2` for ranges. Results are unchanged.
+
 ## [v0.4.0] — 2026-12-07
 
 ### Added

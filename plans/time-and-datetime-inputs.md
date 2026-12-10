@@ -14,7 +14,7 @@ Everything under `lib/localize/inputs/date/`, exposed as `Localize.Inputs.Date.C
 | `date_range_input/1` | two-date entry with min/max, span and weekday restrictions |
 | `date_range_picker/1` | the unified popover the range input opens |
 
-Supported by `Localize.Inputs.Date.Parser` (a delegation to `Calendrical.Date.parse/2`), `Localize.Inputs.Date.Validator`, and the `DatePickerLive` LiveView.
+Supported by `Localize.Inputs.Date.Parser` (a delegation to `Localize.Date.parse/2`), `Localize.Inputs.Date.Validator`, and the `DatePickerLive` LiveView.
 
 There is no time or datetime component, and no `time/` or `datetime/` directory.
 
@@ -22,7 +22,7 @@ There is no time or datetime component, and no `time/` or `datetime/` directory.
 
 The hard parts are already solved upstream, which is what makes this worth scheduling rather than deferring:
 
-* **Parsing** — `Calendrical.Time.parse/2` is locale-aware and lenient about the shapes a user actually types: `parse("2:30 PM", locale: :en)` and `parse("14:30", locale: :de)` both yield `~T[14:30:00]`. It also accepts partial input through `as: :map`, returning `%{hour: 11}` for `"11 am"` — which is exactly what a field needs while the user is still typing. `Calendrical.DateTime.parse/2` covers the combined case, and `Calendrical.parse/2` dispatches across date, time, naive datetime, datetime and range.
+* **Parsing** — `Localize.Time.parse/2` is locale-aware and lenient about the shapes a user actually types: `parse("2:30 PM", locale: :en)` and `parse("14:30", locale: :de)` both yield `~T[14:30:00]`. It also accepts partial input through `as: :map`, returning `%{hour: 11}` for `"11 am"` — which is exactly what a field needs while the user is still typing. `Localize.DateTime.parse/2` covers the combined case, and `Localize.Interval.parse/2` reads a range.
 
 * **Formatting and the hour cycle** — `Localize.Time.to_string/2` already resolves 12- versus 24-hour from the locale: `en` renders `"2:30 PM"`, `en-GB`, `de` and `ja` render `"14:30"`, `ar-EG` renders Arabic day-period markers. The component does not need to reason about hour cycles to *display* a value; it only needs them to lay out a picker (see open questions).
 
@@ -34,7 +34,7 @@ Mirror `date_input/1`, substituting the time equivalents.
 
 ### Plan
 
-1. New `lib/localize/inputs/time/` alongside `date/`, with `Components`, `Parser` and `Validator` modules following the existing shapes. `Parser.parse_time/2` delegates to `Calendrical.Time.parse/2` exactly as `parse_date/2` delegates today.
+1. New `lib/localize/inputs/time/` alongside `date/`, with `Components`, `Parser` and `Validator` modules following the existing shapes. `Parser.parse_time/2` delegates to `Localize.Time.parse/2` exactly as `parse_date/2` delegates to `Localize.Date.parse/2`.
 
 2. Attribute set mirroring `date_input/1` — `:form`, `:field`, `:value`, `:locale`, `:min`, `:max`, `:placeholder`, `:display_format`, `:js`, and the `:class` / `:input_class` / `:button_class` / `:overlay_class` hooks — with `:min` and `:max` taking `Time` structs and `:display_format` taking `:short | :medium | :long | :full`, the same set `Localize.Time.to_string/2` accepts.
 
@@ -48,7 +48,7 @@ Mirror `date_input/1`, substituting the time equivalents.
 
 ### Plan
 
-1. `lib/localize/inputs/datetime/` with the same three modules. `Parser.parse_datetime/2` delegates to `Calendrical.DateTime.parse/2`.
+1. `lib/localize/inputs/datetime/` with the same three modules. `Parser.parse_datetime/2` delegates to `Localize.DateTime.parse/2`.
 
 2. Compose rather than reimplement: the component renders a date field and a time field side by side, sharing one popover, and combines them into a single `NaiveDateTime` wire value. The alternative — one text field accepting a full datetime string — parses fine but is poor entry UX, and the CLDR datetime patterns are built by joining a date and a time pattern anyway.
 

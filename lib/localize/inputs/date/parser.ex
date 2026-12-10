@@ -2,7 +2,7 @@ defmodule Localize.Inputs.Date.Parser do
   @moduledoc """
   Front-door parser for locale-aware date form input.
 
-  Delegates to `Calendrical.Date.parse/2`. The input layer does
+  Delegates to `Localize.Date.parse/2`. The input layer does
   no parsing of its own — this module is a thin policy layer
   over the underlying CLDR-driven parser: it names the calendar
   by its module, and returns the date in that calendar or in
@@ -113,7 +113,7 @@ defmodule Localize.Inputs.Date.Parser do
     {return_calendar, options} = Keyword.pop(options, :return_calendar, :native)
 
     with {:ok, options} <- validate_calendar(options),
-         {:ok, date} <- Calendrical.Date.parse(String.trim(string), options) do
+         {:ok, date} <- Localize.Date.parse(String.trim(string), options) do
       in_return_calendar(date, return_calendar)
     end
   end
@@ -131,7 +131,7 @@ defmodule Localize.Inputs.Date.Parser do
   end
 
   # A calendar is a module, and the caller's module is passed to
-  # Calendrical unchanged. A CLDR calendar type, such as `:hebrew`, is
+  # Localize unchanged. A CLDR calendar type, such as `:hebrew`, is
   # refused rather than resolved to a module: several calendars share
   # one CLDR type — the Vietnamese and Chinese calendars, a fiscal
   # calendar and Gregorian — so resolving it would silently answer in a

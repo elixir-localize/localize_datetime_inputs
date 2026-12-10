@@ -109,7 +109,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     `event[starts_on]`).
 
     Server-side, parse with `Localize.Inputs.Date.Parser.parse_date/2`
-    or `Calendrical.Date.parse/2`.
+    or `Localize.Date.parse/2`.
 
     Multi-calendar parsing works (Buddhist, Islamic, Japanese,
     etc.) — the user can type in their locale's calendar
@@ -321,7 +321,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     with their `_iso` carriers.
 
     Server-side, parse with
-    `Calendrical.Date.parse_range/2` passing the `{from, to}`
+    `Localize.Interval.parse/2` passing the `{from, to}`
     tuple of the two values.
 
     ### Arguments
@@ -459,7 +459,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
     "YYYY-MM-DD", "to" => text, "to_iso" => "YYYY-MM-DD"}`, the
     visible text in the locale's format beside each ISO date.
     Server-side, read the ISO dates, or parse the text with
-    `Calendrical.Date.parse_range/2` passing the `{from, to}`
+    `Localize.Interval.parse/2` passing the `{from, to}`
     tuple.
 
     ### Arguments
