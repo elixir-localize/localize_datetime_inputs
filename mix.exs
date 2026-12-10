@@ -46,7 +46,7 @@ defmodule Localize.DateTimeInputs.MixProject do
       maintainers: ["Kip Cole"],
       licenses: ["Apache-2.0"],
       links: links(),
-      files: ~w(lib priv mix.exs README.md CHANGELOG.md LICENSE*)
+      files: ~w(lib priv mix.exs package.json README.md CHANGELOG.md LICENSE*)
     ]
   end
 

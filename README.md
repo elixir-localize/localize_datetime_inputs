@@ -85,12 +85,14 @@ The token set is in `localize_inputs_core`; this package just adds component-spe
 ## JavaScript
 
 ```javascript
-import Hooks from "../../deps/localize_datetime_inputs/priv/static/localize_datetime_inputs.js"
+import Hooks from "localize_datetime_inputs"
 
 new LiveSocket("/live", Socket, {
   hooks: { DatePicker: Hooks.DatePicker, RangePicker: Hooks.RangePicker }
 })
 ```
+
+`"localize_datetime_inputs"` resolves because Phoenix's generated esbuild config puts `deps` on `NODE_PATH`, as it does for `"phoenix_html"`. If your build doesn't, import `"../../deps/localize_datetime_inputs/priv/static/localize_datetime_inputs.js"` instead.
 
 The hook names must be `DatePicker` and `RangePicker`, the names the components render in `phx-hook`. The date picker grid uses the browser's built-in `Intl.DateTimeFormat`, with no JavaScript peer dependencies, and starts its week on the locale's first day as Localize gives it. Without the hooks loaded the input still works as a plain text field; the server-side parser accepts whatever the user typed on submit.
 

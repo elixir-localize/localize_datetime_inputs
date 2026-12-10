@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.4.1] — Unreleased
+
+### Added
+
+* A `package.json`, shipped in the Hex package, so the hooks import as `"localize_datetime_inputs"` where Phoenix's esbuild config puts `deps` on `NODE_PATH`.
+
 ## [v0.4.0] — 2026-12-07
 
 ### Added
