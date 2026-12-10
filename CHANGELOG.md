@@ -10,7 +10,11 @@
 
 * `Localize.Inputs.Date.Parser.parse_date/2` calls `Localize.Date.parse/2` directly rather than its `Calendrical.Date.parse/2` delegate, and the component docs point at `Localize.Interval.parse/2` for ranges. Results are unchanged.
 
+* Requires `localize_inputs_core ~> 0.3 and >= 0.3.1`.
+
 ### Fixed
+
+* The picker's button and ARIA labels are translated into the component's `:locale`; they were English unless the host set `Localize.Inputs.Gettext`'s Gettext locale.
 
 * An open date or range picker stays open through a LiveView patch, so in a `phx-change` form the range picker's second click lands in the grid instead of a closed popup. Focus returns to the day it was on.
 

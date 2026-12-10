@@ -50,4 +50,48 @@ defmodule Localize.Inputs.Date.LocaleTest do
 
     assert_rendered_locale(html, :"pt-BR")
   end
+
+  defp aria_labels(html) do
+    ~r/aria-label="([^"]+)"/
+    |> Regex.scan(html, capture: :all_but_first)
+    |> List.flatten()
+    |> Enum.uniq()
+  end
+
+  test "the date input's labels are in its locale" do
+    assert aria_labels(render_date("de")) ==
+             [
+               "Kalender öffnen",
+               "Datum auswählen",
+               "Vorheriger Monat",
+               "Nächster Monat",
+               "Kalender schließen"
+             ]
+
+    assert "カレンダーを開く" in aria_labels(render_date(:ja))
+  end
+
+  test "the labels follow the component's locale, not the backend's process locale" do
+    Gettext.put_locale(Localize.Inputs.Gettext, "fr")
+    assert "Open calendar" in aria_labels(render_date("en"))
+    assert "Abrir calendario" in aria_labels(render_date("es-MX"))
+  end
+
+  test "a locale without a catalog has English labels" do
+    assert "Open calendar" in aria_labels(render_date("ko"))
+    assert "Open calendar" in aria_labels(render_date("xx-ZZ"))
+  end
+
+  test "the range picker's labels are in its locale" do
+    html = render_component(&Components.date_range_picker/1, name: "r", locale: "pl", value: nil)
+    assert "Wybierz zakres dat" in aria_labels(html)
+    assert "Zamknij kalendarz" in aria_labels(html)
+  end
+
+  test "the paired range inputs' labels are in their locale" do
+    html =
+      render_component(&Components.date_range_input/1, name: "trip", locale: "sv", value: nil)
+
+    assert "Öppna kalender" in aria_labels(html)
+  end
 end

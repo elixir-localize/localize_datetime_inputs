@@ -4,6 +4,8 @@ Work on the locale-aware date inputs. Items 32 and 33 come from the Mishka CMS r
 
 ## Done
 
+* [x] **Labels in the component's locale** — the date pickers look their labels up with `Localize.Inputs.Locale.with_gettext_locale/2`. 2026-12-10, v0.4.1.
+
 * [x] **Picker open through a patch** — an open date or range picker survives a LiveView patch, so the range picker's second click works in a `phx-change` form. 2026-12-10, v0.4.1.
 
 * [x] **Parse with Localize directly** — `parse_date/2` calls `Localize.Date.parse/2` rather than the Calendrical delegate. 2026-12-10, v0.4.1.

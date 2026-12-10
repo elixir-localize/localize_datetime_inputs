@@ -181,4 +181,10 @@ defmodule Localize.Inputs.Date.DatePickerLiveTest do
       end
     end
   end
+
+  test "its labels are in its locale" do
+    html = render_picker(locale: "it")
+    assert html =~ ~s|aria-label="Apri calendario"|
+    assert html =~ ~s|aria-label="Mese successivo"|
+  end
 end

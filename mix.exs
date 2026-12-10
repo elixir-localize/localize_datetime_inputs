@@ -81,7 +81,7 @@ defmodule Localize.DateTimeInputs.MixProject do
     [
       {:localize, "~> 1.12"},
       {:calendrical, "~> 2.6"},
-      {:localize_inputs_core, "~> 0.3"},
+      {:localize_inputs_core, "~> 0.3 and >= 0.3.1"},
       {:phoenix_html, "~> 4.0", optional: true},
       {:phoenix_live_view, "~> 1.0", optional: true},
       # Not optional: Localize requires it, so every application has it.

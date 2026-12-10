@@ -58,7 +58,7 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
       `Localize.get_locale/0`. It is validated once with
       `Localize.Inputs.Locale.resolve/1`; an invalid locale
       renders as `en`. The grid's week starts on the locale's
-      first day.
+      first day, and its labels are translated into it.
 
     * `:min`, `:max` — bounds as ISO strings or `Date`
       structs. Cells outside the bounds render as
@@ -76,7 +76,6 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
     """
 
     use Phoenix.LiveComponent
-    use Localize.Message.Sigils, backend: Localize.Inputs.Gettext
 
     @impl true
     def mount(socket) do
@@ -97,6 +96,7 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
         socket
         |> assign(assigns)
         |> assign(:locale, locale)
+        |> assign(:labels, Localize.Inputs.Date.Components.picker_labels(locale))
         |> assign(:calendar_module, calendar_module)
         |> assign(:name, name)
         |> assign(:iso_value, iso_value || "")
@@ -218,7 +218,7 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
           phx-target={@myself}
           aria-haspopup="dialog"
           aria-expanded={expanded_attr(@open)}
-          aria-label={~t"Open calendar"}
+          aria-label={@labels.open_calendar}
         >
           <span aria-hidden="true">📅</span>
         </button>
@@ -226,7 +226,7 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
           :if={@open}
           class={["date-picker-overlay", @overlay_class]}
           role="dialog"
-          aria-label={~t"Choose date"}
+          aria-label={@labels.choose_date}
         >
           <div class="date-picker-header">
             <button
@@ -234,7 +234,7 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
               class="date-picker-nav"
               phx-click="prev_month"
               phx-target={@myself}
-              aria-label={~t"Previous month"}
+              aria-label={@labels.previous_month}
             >‹</button>
             <span class="date-picker-month-label">{@grid.month_label}</span>
             <button
@@ -242,14 +242,14 @@ if Code.ensure_loaded?(Phoenix.LiveComponent) and
               class="date-picker-nav"
               phx-click="next_month"
               phx-target={@myself}
-              aria-label={~t"Next month"}
+              aria-label={@labels.next_month}
             >›</button>
             <button
               type="button"
               class="date-picker-close"
               phx-click="close"
               phx-target={@myself}
-              aria-label={~t"Close calendar"}
+              aria-label={@labels.close_calendar}
             >×</button>
           </div>
           <table class="date-picker-grid" role="grid">

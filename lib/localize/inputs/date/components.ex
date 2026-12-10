@@ -141,7 +141,9 @@ if Code.ensure_loaded?(Phoenix.Component) and
       `t:Localize.LanguageTag.t/0`. Defaults to
       `Localize.get_locale/0`. It is validated once with
       `Localize.Inputs.Locale.resolve/1`; an invalid locale
-      renders as `en`.
+      renders as `en`. The picker's button and ARIA labels are
+      translated into it, and are English for a locale the
+      catalog has no translations for.
 
     * `:min`, `:max` — ISO date strings or `Date` structs.
 
@@ -260,7 +262,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
           data-date-picker-trigger
           aria-haspopup="dialog"
           aria-expanded="false"
-          aria-label={~t"Open calendar"}
+          aria-label={@labels.open_calendar}
         >
           <svg
             class="date-input-trigger-icon"
@@ -281,7 +283,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
           class={["date-picker-overlay", @overlay_class]}
           data-date-picker-overlay
           role="dialog"
-          aria-label={~t"Choose date"}
+          aria-label={@labels.choose_date}
           hidden
         >
           <div class="date-picker-header">
@@ -289,20 +291,20 @@ if Code.ensure_loaded?(Phoenix.Component) and
               type="button"
               class="date-picker-nav"
               data-date-picker-prev
-              aria-label={~t"Previous month"}
+              aria-label={@labels.previous_month}
             >‹</button>
             <span class="date-picker-month-label" data-date-picker-month-label></span>
             <button
               type="button"
               class="date-picker-nav"
               data-date-picker-next
-              aria-label={~t"Next month"}
+              aria-label={@labels.next_month}
             >›</button>
             <button
               type="button"
               class="date-picker-close"
               data-date-picker-close
-              aria-label={~t"Close calendar"}
+              aria-label={@labels.close_calendar}
             >×</button>
           </div>
           <table class="date-picker-grid" data-date-picker-grid role="grid">
@@ -564,7 +566,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
           data-date-picker-trigger
           aria-haspopup="dialog"
           aria-expanded="false"
-          aria-label={~t"Open calendar"}
+          aria-label={@labels.open_calendar}
         >
           <svg
             class="date-input-trigger-icon"
@@ -585,14 +587,14 @@ if Code.ensure_loaded?(Phoenix.Component) and
           class={["date-picker-overlay", @overlay_class]}
           data-date-picker-overlay
           role="dialog"
-          aria-label={~t"Choose date range"}
+          aria-label={@labels.choose_date_range}
           hidden
         >
           <div class="date-picker-header">
-            <button type="button" class="date-picker-nav" data-date-picker-prev aria-label={~t"Previous month"}>‹</button>
+            <button type="button" class="date-picker-nav" data-date-picker-prev aria-label={@labels.previous_month}>‹</button>
             <span class="date-picker-month-label" data-date-picker-month-label></span>
-            <button type="button" class="date-picker-nav" data-date-picker-next aria-label={~t"Next month"}>›</button>
-            <button type="button" class="date-picker-close" data-date-picker-close aria-label={~t"Close calendar"}>×</button>
+            <button type="button" class="date-picker-nav" data-date-picker-next aria-label={@labels.next_month}>›</button>
+            <button type="button" class="date-picker-close" data-date-picker-close aria-label={@labels.close_calendar}>×</button>
           </div>
           <table class="date-picker-grid" data-date-picker-grid role="grid">
           </table>
@@ -617,6 +619,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
       assigns
       |> assign(:locale, locale)
+      |> assign(:labels, picker_labels(locale))
       |> assign(:name, name)
       |> assign(:id, id)
       |> assign(:value, value)
@@ -626,6 +629,23 @@ if Code.ensure_loaded?(Phoenix.Component) and
       |> assign(:input_class, class_value(assigns[:input_class]))
       |> assign(:button_class, class_value(assigns[:button_class]))
       |> assign(:overlay_class, class_value(assigns[:overlay_class]))
+    end
+
+    # The labels are looked up here, in the component's locale,
+    # rather than in the template, whose expressions are evaluated
+    # later, outside `with_gettext_locale/2`.
+    @doc false
+    def picker_labels(locale) do
+      Localize.Inputs.Locale.with_gettext_locale(locale, fn ->
+        %{
+          open_calendar: ~t"Open calendar",
+          choose_date: ~t"Choose date",
+          choose_date_range: ~t"Choose date range",
+          previous_month: ~t"Previous month",
+          next_month: ~t"Next month",
+          close_calendar: ~t"Close calendar"
+        }
+      end)
     end
 
     # The child field (`<parent>_from` or `<parent>_to`) of the
@@ -675,6 +695,7 @@ if Code.ensure_loaded?(Phoenix.Component) and
 
       assigns
       |> assign(:locale, locale)
+      |> assign(:labels, picker_labels(locale))
       |> assign(:base_name, base_name)
       |> assign(:id, id)
       |> assign(:from_value, from_value)
